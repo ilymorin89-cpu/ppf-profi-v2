@@ -28,6 +28,7 @@ x-agent-hq-worker: &agent-hq-worker
     GITHUB_TOKEN: ${AGENT_GITHUB_READ_TOKEN:-}
     AGENT_GITHUB_REPOSITORY: ${AGENT_GITHUB_REPOSITORY:-}
     AGENT_GITHUB_REF: ${AGENT_GITHUB_REF:-main}
+    AGENT_PROJECT_ROOT: ${AGENT_PROJECT_ROOT:-}
   restart: unless-stopped
   security_opt:
     - no-new-privileges:true
