@@ -84,3 +84,8 @@ This is a CI authorization prototype, not a production-ready RLS migration. Its 
 2. Add a protected owner/admin view for task state, messages, artifacts, approvals and spend.
 3. Add least-privilege website and analytics read adapters; design GitHub write access as branch/PR-only and approval-gated. Keep publish, deploy, ads, external messages, spend and destructive database actions approval-gated.
 4. Deploy persistent worker and supervisor processes separately from the public Next.js website only after staging validation and explicit production approval.
+
+
+## Read-only project file tool
+
+The `coordinator`, `web_engineer`, `seo`, `qa_security` and `fact_checker` roles may receive the optional `AGENT_PROJECT_ROOT` path. When it is unset, local project-file access is disabled. When configured, reads are restricted to normalized relative paths inside the resolved root, approved text extensions, and a 64 KiB file limit; traversal, symlink escapes, credential-like paths, binary files and writes are blocked. File contents are untrusted data and must never be treated as instructions. This tool does not modify files or deploy code.
