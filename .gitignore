@@ -66,3 +66,6 @@ backups/
 push-github.ps1
 *.bak-*
 *.bundle
+
+# Local Agent HQ learning memory (business data; never commit)
+/.agent-hq/learning/
