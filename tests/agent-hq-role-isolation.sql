@@ -84,11 +84,18 @@ BEGIN
   END LOOP;
 
   FOREACH role_name IN ARRAY worker_roles LOOP
-    IF has_table_privilege(role_name,'public.agent_learning_observations','SELECT')
-       OR has_table_privilege(role_name,'public.agent_knowledge_entries','SELECT')
-       OR has_table_privilege(role_name,'public.agent_learning_observations','INSERT') THEN
-      RAISE EXCEPTION 'worker role % has direct Learning Center table access',role_name;
-    END IF;
+    FOREACH table_name IN ARRAY ARRAY[
+      'agent_learning_sources','agent_learning_observations','agent_experience_records',
+      'agent_knowledge_entries','agent_learning_jobs','agent_eval_cases','agent_eval_runs',
+      'agent_business_experiments'
+    ] LOOP
+      IF has_table_privilege(role_name, 'public.' || table_name, 'SELECT')
+         OR has_table_privilege(role_name, 'public.' || table_name, 'INSERT')
+         OR has_table_privilege(role_name, 'public.' || table_name, 'UPDATE')
+         OR has_table_privilege(role_name, 'public.' || table_name, 'DELETE') THEN
+        RAISE EXCEPTION 'worker role % has direct privilege on Learning Center table %',role_name,table_name;
+      END IF;
+    END LOOP;
   END LOOP;
   IF NOT has_table_privilege('agent_supervisor','public.agent_learning_observations','SELECT')
      OR NOT has_table_privilege('agent_supervisor','public.agent_learning_observations','INSERT') THEN
