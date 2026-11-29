@@ -179,6 +179,7 @@ BEGIN
     'agent_eval_runs','agent_business_experiments'
   ] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', table_name);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', table_name);
     EXECUTE format('DROP POLICY IF EXISTS learning_supervisor_all ON public.%I', table_name);
     EXECUTE format('CREATE POLICY learning_supervisor_all ON public.%I FOR ALL TO agent_supervisor USING (true) WITH CHECK (true)', table_name);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE ON public.%I TO agent_supervisor', table_name);
