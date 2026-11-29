@@ -36,7 +36,7 @@ The Learning Center is a separate module alongside the existing Agent HQ bus, wo
 - Knowledge memory: stores sources and knowledge entries with candidate/approved/rejected/archived lifecycle.
 - Business layer: stores metric observations and experiments; missing data stays missing, never inferred.
 - QA layer: stores evaluation cases and immutable evaluation runs with verdicts and evidence.
-- Scheduler: creates bounded jobs and processes a small batch per tick. It defaults to dry-run; writes require an explicit staging apply flag.
+- Scheduler v1: runs bounded periodic collector ticks. The durable learning-job table is schema groundwork; consuming and retrying queued learning jobs is a follow-up implementation. The CLI defaults to dry-run; writes require an explicit staging apply flag.
 - Supervisor: reviews candidate knowledge and skill changes. The first release does not publish skills automatically.
 
 ## Data lifecycle
@@ -47,7 +47,7 @@ The Learning Center is a separate module alongside the existing Agent HQ bus, wo
 4. A human or approved QA workflow reviews evidence and classifies the candidate.
 5. Only approved knowledge is eligible for agent retrieval.
 6. Evaluation cases run in a deterministic harness. Results are stored with evaluator version, model identifier if any, cost and verdict.
-7. Scheduler records each run and enforces batch size, retry limits and idempotency.
+7. The initial scheduler runs bounded collector ticks and enforces batch size. Durable job claiming, retry and lease processing are follow-up work.
 
 ## Initial database entities
 
@@ -108,6 +108,12 @@ All new tables are isolated behind RLS and initially accessible to the dedicated
 5. Add QA cases and business metric ingestion from explicitly connected/verified data sources.
 6. Add read-only knowledge retrieval for the first pilot roles.
 7. Expand to the remaining 19 roles only after access, quality and cost gates pass.
+
+## Implementation status in the initial PR
+
+Implemented: schema foundation, RLS/control-plane grants, deterministic artifact-to-observation/experience candidate collector, staging-only dry-run/apply CLI, primitive tests and CI migration/security assertions.
+
+Not yet implemented: knowledge retrieval in worker prompts, source crawling/ingestion, business metric connectors, evaluator execution harness, durable learning-job claiming/retry, dashboard and automatic skill versioning. These remain follow-up stages and are not claimed as complete.
 
 ## Explicitly deferred
 
