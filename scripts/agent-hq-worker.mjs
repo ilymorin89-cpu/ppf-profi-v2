@@ -4,9 +4,9 @@ import { mayExecuteToolCalls, parseApprovalPayload, uniqueCitations } from "./ag
 import { createWorkerLifecycle } from "./agent-hq-worker-lifecycle.mjs";
 import { MAX_REQUEST_INPUT_BYTES, assertRequestInputWithinLimit, buildModelInstructions, readProviderUsage } from "./agent-hq-budget-envelope.mjs";
 import { AGENT_ROLES } from "./agent-hq-roles.mjs";
-import { readFile, realpath } from "node:fs/promises";
-import { resolve, extname } from "node:path";
-import { normalizeProjectRelativePath, isPathWithinRoot, isAllowedProjectExtension } from "./agent-hq-file-policy.mjs";
+import { realpath } from "node:fs/promises";
+import { resolve } from "node:path";
+import { readProjectFile } from "./agent-hq-file-policy.mjs";
 
 const role = process.env.AGENT_ROLE;
 const apiKey = process.env.OPENAI_API_KEY;
@@ -323,15 +323,7 @@ async function runTask(task) {
         let result;
         if (call.name === "read_project_file") {
           if (!roleCanReadProject || !projectRoot) throw new Error("Project file read is not permitted");
-          const relativePath = normalizeProjectRelativePath(args.path);
-          const candidate = resolve(projectRoot, relativePath);
-          if (!isPathWithinRoot(projectRoot, candidate)) throw new Error("Project file path escapes project root");
-          const actualPath = await realpath(candidate);
-          if (!isPathWithinRoot(projectRoot, actualPath)) throw new Error("Project file symlink escapes project root");
-          if (!isAllowedProjectExtension(extname(actualPath))) throw new Error("File extension is not allowed for project reading");
-          const file = await readFile(actualPath);
-          if (file.byteLength > maxProjectFileBytes || file.includes(0)) throw new Error("Project file exceeds 64 KiB or is binary");
-          result = { path: relativePath, bytes: file.byteLength, content: file.toString("utf8") };
+          result = await readProjectFile(projectRoot, args.path, maxProjectFileBytes);
         } else if (call.name === "github_read_file") {
           const path = String(args.path || "").replace(/^\/+/, "");
           if (!path || path.split("/").some(part => !part || part === "." || part === "..") || path.includes("\\") || path.length > 240) {
