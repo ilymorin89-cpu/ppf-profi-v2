@@ -10,7 +10,7 @@ export async function collectCompletedArtifacts({ sql, limit = 50, dryRun = true
     JOIN agent_tasks t ON t.id = a.task_id
     LEFT JOIN agent_learning_observations o
       ON o.artifact_id = a.id AND o.observation_type = 'artifact_completed'
-    WHERE o.id IS NULL
+    WHERE o.id IS NULL AND t.status = 'done'
     ORDER BY a.created_at ASC, a.id ASC
     LIMIT ${batchSize}
   `;
