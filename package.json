@@ -22,7 +22,9 @@
     "agent-hq:monitor": "node scripts/agent-hq-monitor.mjs",
     "agent-hq:db-check": "node scripts/agent-hq-db-connectivity-check.mjs",
     "agent-hq:roles:test": "node --test tests/agent-hq-roles.test.mjs",
-    "agent-hq:policy:test": "node --test tests/agent-hq-file-policy.test.mjs"
+    "agent-hq:policy:test": "node --test tests/agent-hq-file-policy.test.mjs",
+    "agent-hq:learning": "node scripts/agent-hq-learning.mjs",
+    "agent-hq:learning:test": "node --test tests/agent-hq-learning.test.mjs"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.2",
