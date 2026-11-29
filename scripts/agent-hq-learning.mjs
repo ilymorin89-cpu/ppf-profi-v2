@@ -30,6 +30,15 @@ let stopping = false;
 process.on("SIGINT", () => { stopping = true; });
 process.on("SIGTERM", () => { stopping = true; });
 
+async function waitForNextTick(milliseconds) {
+  let remaining = milliseconds;
+  while (remaining > 0 && !stopping) {
+    const slice = Math.min(1000, remaining);
+    await new Promise(resolve => setTimeout(resolve, slice));
+    remaining -= slice;
+  }
+}
+
 async function tick() {
   const result = await collectCompletedArtifacts({ sql, limit, dryRun: !apply });
   console.log(JSON.stringify({
@@ -44,7 +53,7 @@ try {
   do {
     await tick();
     if (once || stopping) break;
-    await new Promise(resolve => setTimeout(resolve, intervalMs));
+    await waitForNextTick(intervalMs);
   } while (!stopping);
 } catch (error) {
   console.error("Learning Center tick failed:", error instanceof Error ? error.message : String(error));
