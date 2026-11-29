@@ -60,7 +60,8 @@ CREATE TABLE IF NOT EXISTS agent_experience_records (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT agent_experience_outcome_check CHECK (outcome_status IN ('success','partial','failure','unknown')),
   CONSTRAINT agent_experience_confidence_check CHECK (confidence >= 0 AND confidence <= 1),
-  CONSTRAINT agent_experience_review_check CHECK (review_status IN ('candidate','approved','rejected'))
+  CONSTRAINT agent_experience_review_check CHECK (review_status IN ('candidate','approved','rejected')),
+  CONSTRAINT agent_experience_approval_audit_check CHECK (review_status <> 'approved' OR (reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS agent_experience_role_review_idx ON agent_experience_records(agent_role, review_status, created_at DESC);
 
@@ -82,7 +83,8 @@ CREATE TABLE IF NOT EXISTS agent_knowledge_entries (
   CONSTRAINT agent_knowledge_scope_check CHECK ((scope='global' AND agent_role IS NULL) OR (scope='role' AND agent_role IS NOT NULL)),
   CONSTRAINT agent_knowledge_status_check CHECK (status IN ('candidate','approved','rejected','archived')),
   CONSTRAINT agent_knowledge_version_check CHECK (version > 0),
-  CONSTRAINT agent_knowledge_validity_check CHECK (valid_until IS NULL OR valid_until > valid_from)
+  CONSTRAINT agent_knowledge_validity_check CHECK (valid_until IS NULL OR valid_until > valid_from),
+  CONSTRAINT agent_knowledge_approval_audit_check CHECK (status <> 'approved' OR (approved_by IS NOT NULL AND approved_at IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS agent_knowledge_approved_idx ON agent_knowledge_entries(scope, agent_role, valid_from DESC) WHERE status='approved';
 CREATE INDEX IF NOT EXISTS agent_knowledge_search_idx ON agent_knowledge_entries USING GIN (to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(content,'')));
