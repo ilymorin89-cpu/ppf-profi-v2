@@ -14,9 +14,11 @@ The worker process does not choose its identity. At startup it reads:
 
 The trusted budget and lease functions reject any caller-supplied worker ID that differs from the registry value. A worker cannot read or modify the registry. It cannot claim a lease, heartbeat, settle, release or mark unknown using another worker's identity.
 
+Worker messages must be created through `public.agent_insert_own_message(BIGINT,UUID,TEXT,TEXT,TEXT,TEXT,TEXT)`. Migration `0012_agent_hq_message_write_capability.sql` grants this function to the 19 fixed worker LOGINs and revokes their direct `INSERT` rights on `public.agent_messages`. The SECURITY DEFINER function validates the authenticated role, task ownership, recipient, message kind and payload. Do not restore direct table or sequence privileges to make message sending work.
+
 ## Provisioning one worker instance
 
-Run the following as a dedicated database provisioning administrator after migrations 0003–0010. Replace the example login and worker ID. Supply the password from a secret manager or a secure interactive process; never commit it to the repository, a migration, a shell history or CI artifacts.
+Run the following as a dedicated database provisioning administrator after migrations 0003–0012. Replace the example login and worker ID. Supply the password from a secret manager or a secure interactive process; never commit it to the repository, a migration, a shell history or CI artifacts. The extra LOGIN is not one of the 19 fixed roles listed in migration `0012`, so explicitly grant it the message capability and do not grant direct message-table INSERT.
 
 Example for a second SEO process:
 
@@ -32,14 +34,17 @@ GRANT SELECT ON public.agent_tasks,public.agent_messages,public.agent_runs,
   public.agent_artifacts,public.agent_approvals,public.agent_task_access,
   public.agent_budget_config TO agent_seo_worker_02;
 
-GRANT INSERT (task_id,conversation_id,from_role,to_role,kind,body,evidence,in_reply_to,idempotency_key)
-  ON public.agent_messages TO agent_seo_worker_02;
+REVOKE INSERT ON public.agent_messages FROM agent_seo_worker_02;
+REVOKE INSERT (task_id,conversation_id,from_role,to_role,kind,body,evidence,in_reply_to,idempotency_key)
+  ON public.agent_messages FROM agent_seo_worker_02;
+GRANT EXECUTE ON FUNCTION public.agent_insert_own_message(BIGINT,UUID,TEXT,TEXT,TEXT,TEXT,TEXT)
+  TO agent_seo_worker_02;
 GRANT INSERT (task_id,created_by,artifact_type,title,content,evidence)
   ON public.agent_artifacts TO agent_seo_worker_02;
 GRANT INSERT (task_id,action,requested_by,payload,status)
   ON public.agent_approvals TO agent_seo_worker_02;
-GRANT USAGE,SELECT ON SEQUENCE public.agent_messages_id_seq,
-  public.agent_artifacts_id_seq,public.agent_approvals_id_seq TO agent_seo_worker_02;
+GRANT USAGE,SELECT ON SEQUENCE public.agent_artifacts_id_seq,
+  public.agent_approvals_id_seq TO agent_seo_worker_02;
 
 GRANT EXECUTE ON FUNCTION public.agent_role_for_session() TO agent_seo_worker_02;
 GRANT EXECUTE ON FUNCTION public.agent_worker_id_for_session() TO agent_seo_worker_02;
@@ -81,13 +86,14 @@ SELECT session_user,
        public.agent_worker_id_for_session() AS mapped_worker_id;
 ```
 
-Expected result must exactly match the registered LOGIN, logical role and worker ID.
+Expected result must exactly match the registered LOGIN, logical role and worker ID. The worker must also have `EXECUTE` on `agent_insert_own_message(...)` and no direct or column-level `INSERT` privilege on `agent_messages`. Exercise message creation through the application path; a direct SQL `INSERT` must fail with SQLSTATE `42501`.
 
 These must fail with SQLSTATE `42501`:
 
 - selecting, inserting, updating or deleting `agent_worker_principals`;
 - calling `agent_task_claim` with a different worker ID;
 - calling reserve/settle/release/unknown/heartbeat/transition with another worker's ID;
-- attempting `SET ROLE` to another worker, supervisor, operator or function-owner role.
+- attempting `SET ROLE` to another worker, supervisor, operator or function-owner role;
+- inserting directly into `public.agent_messages` (including through a column-level INSERT grant).
 
 CI uses fixed disposable credentials and one LOGIN per logical role. Those credentials are test fixtures only and must never be copied to production.

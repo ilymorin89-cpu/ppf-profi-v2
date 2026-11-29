@@ -23,7 +23,7 @@ The matching .env.agent-hq.example now lists all 19 role URLs and enable switche
 1. Keep the existing Timeweb-selected feat/vk-content-army deployment unchanged. It still has three workers sharing one database LOGIN and is not approved for activation.
 2. Prepare a separate database named agent_hq_staging. Do not assume the existing agent_hq database is staging; verify ownership and use a separate database before any migrations.
 3. Provision the 19 worker LOGINs plus agent_supervisor and agent_operator with unique secrets, NOINHERIT, no role memberships, and no elevated flags. Register 19 unique worker IDs using the same values in the registry manifest.
-4. Apply migrations 0003–0011 to the isolated staging database in the runbook order, then run the read-only staging preflight. Budget must still be disabled at this point.
+4. Apply migrations 0003–0012 to the isolated staging database in the exact order below, register the 19 worker principals, verify the message-write capability grants, then run the read-only staging preflight. Budget must still be disabled at this point.
 5. Validate the runtime Compose file without starting services using docker compose -f docker-compose.yml config --quiet. Then verify the app container can reach staging PostgreSQL over TLS and report the expected database and session_user.
 6. Before a paid pilot, the owner must approve the exact model, provider price schedule, daily/monthly/per-run caps and manual billing-reconciliation procedure. The staging budget singleton must be enabled with non-zero, owner-approved micro-USD caps and prices; the worker refuses to claim tasks while budget is disabled or caps are zero.
 7. Start only the core group first: global switch true; enable coordinator, seo and qa_security; enable Supervisor; leave the other 16 role switches false. Confirm task delegation, QA, Supervisor consolidation, provider usage, reservation settlement and provider billing reconciliation.
@@ -113,7 +113,7 @@ Do not put `.env` files or credentials in the repository.
 
 Create a dedicated database named `agent_hq_staging`. Keep the database/migration owner separate from all runtime LOGINs. Never use the PPF PROFI website database or production credentials.
 
-**Order matters:** provision all runtime LOGIN roles before applying migrations `0008` and `0009`. Those migrations issue GRANT statements to the named roles and will fail if the roles do not exist. Migration `0010` also grants the worker-identity function to the 19 worker LOGINs; migration `0011` grants the monitoring function to `agent_supervisor`.
+**Order matters:** provision all 21 runtime LOGIN roles before applying migrations `0008` and `0009`. Those migrations issue GRANT statements to the named roles and will fail if the roles do not exist. Migration `0010` grants the worker-identity function to the 19 worker LOGINs; migration `0011` grants the monitoring function to `agent_supervisor`; migration `0012` revokes direct message-table INSERT from the 19 fixed worker LOGINs and grants them the narrow `agent_insert_own_message(...)` capability.
 
 Provision exactly these 21 LOGIN roles using a trusted database administrator and one unique, randomly generated password per role:
 
@@ -143,15 +143,38 @@ psql "$STAGING_MIGRATION_URL" -v ON_ERROR_STOP=1 -f drizzle/0008_agent_budget_tr
 psql "$STAGING_MIGRATION_URL" -v ON_ERROR_STOP=1 -f drizzle/0009_agent_hq_runtime_rls.sql
 psql "$STAGING_MIGRATION_URL" -v ON_ERROR_STOP=1 -f drizzle/0010_agent_hq_authenticated_worker_identity.sql
 psql "$STAGING_MIGRATION_URL" -v ON_ERROR_STOP=1 -f drizzle/0011_agent_hq_readonly_monitor.sql
+psql "$STAGING_MIGRATION_URL" -v ON_ERROR_STOP=1 -f drizzle/0012_agent_hq_message_write_capability.sql
 ```
 
-After migrations `0003–0011`, register the 19 worker LOGINs with their approved unique immutable worker IDs. The repository includes a password-free manifest that inserts the expected worker identities and fails closed if an existing mapping differs, a LOGIN is unsafe, or extra principals exist:
+The Drizzle journal at `drizzle/meta/_journal.json` currently lists only migrations `0000`–`0002`. The Agent HQ SQL files `0003`–`0012` are therefore applied explicitly by the commands above; do not assume `npm run db:migrate` discovers or applies them. Do not add these files to the Drizzle journal without a separately reviewed migration-tooling change.
+
+After migrations `0003–0012`, register the 19 worker LOGINs with their approved unique immutable worker IDs. The repository includes a password-free manifest that inserts the expected worker identities and fails closed if an existing mapping differs, a LOGIN is unsafe, or extra principals exist:
 
 ```sh
 psql "$STAGING_MIGRATION_URL" -v ON_ERROR_STOP=1 -v worker_id_prefix=staging- -f scripts/agent-hq-staging-register-workers.sql
 ```
 
 The manifest enables the 19 identity records but does not start any worker process, grant passwords, or enable model spending. Keep the singleton budget disabled with zero caps/prices. `agent_supervisor` and `agent_operator` are separate control logins and are not entries in `agent_worker_principals`.
+
+Verify migration `0012` installed the capability and granted it to every fixed worker LOGIN without leaving direct message INSERT privileges. Run this read-only query as the migration owner or another account allowed to inspect PostgreSQL privileges; every row must show `can_send_messages = true` and `direct_message_insert = false`:
+
+```sql
+SELECT r.rolname,
+       has_function_privilege(r.rolname,
+         'public.agent_insert_own_message(bigint,uuid,text,text,text,text,text)', 'EXECUTE') AS can_send_messages,
+       has_any_column_privilege(r.rolname, 'public.agent_messages', 'INSERT') AS direct_message_insert
+FROM pg_roles AS r
+WHERE r.rolname = ANY (ARRAY[
+  'agent_coordinator','agent_web_engineer','agent_seo','agent_geo','agent_growth',
+  'agent_analytics','agent_qa_security','agent_vk_strategist','agent_copywriter',
+  'agent_designer','agent_image_generator','agent_storyteller','agent_community_manager',
+  'agent_content_seo','agent_ads_manager','agent_trend_scout','agent_auto_news_editor',
+  'agent_auto_law_monitor','agent_fact_checker'
+])
+ORDER BY r.rolname;
+```
+
+Stop if the function is missing, any worker lacks EXECUTE, or any worker retains direct message INSERT. The capability validates the authenticated worker role and task ownership; workers must not be given direct INSERT as a workaround.
 
 Verify the target identity before continuing:
 
@@ -166,7 +189,7 @@ FROM public.agent_budget_config WHERE id = 1;
 
 The database must be `agent_hq_staging`; the budget must be disabled and every cap and price must be zero. Stop on any mismatch. Do not publish the connection URL, password, or server address in logs or chat.
 
-Run the fail-closed preflight with a TLS-enabled, read-only-capable staging migration/verification account. It checks the exact database name, TLS, the disabled budget, all 19 enabled principals, unique LOGINs/worker IDs, least-privilege LOGIN attributes, separate supervisor/operator LOGINs and three NOLOGIN function owners (budget, runtime and monitor). It makes no changes and makes no provider calls:
+Run the fail-closed preflight with a TLS-enabled `agent_supervisor` LOGIN. It checks the exact database name, TLS, the disabled budget, all 19 enabled principals, unique LOGINs/worker IDs, least-privilege LOGIN attributes, separate supervisor/operator LOGINs and three NOLOGIN function owners (budget, runtime and monitor). It also calls the read-only monitor function introduced by migration `0011`; the explicit `0012` message-capability privilege query above is a separate required check. The preflight makes no changes and makes no provider calls:
 
 ```sh
 STAGING_DATABASE_URL='postgresql://agent_supervisor:<secret>@<staging-host>:5432/agent_hq_staging?sslmode=require' npm run agent-hq:staging-preflight
@@ -304,7 +327,7 @@ A successful check prints `"status": "OK"`. A `CRITICAL` result or non-zero serv
 
 ## Database role isolation status
 
-Runtime RLS is implemented in migration `0009_agent_hq_runtime_rls.sql`; authenticated worker identity binding is implemented in `0010_agent_hq_authenticated_worker_identity.sql`. These migrations enable and FORCE RLS on the protected Agent HQ tables, install role-scoped policies and column-level grants, and bind each worker LOGIN to an enabled principal record. Migration `0007_agent_task_access.sql` provides the scoped access registry used for coordinator-parent and QA-review visibility. Migration `0011_agent_hq_readonly_monitor.sql` adds an aggregate-only monitor function with a dedicated NOLOGIN owner.
+Runtime RLS is implemented in migration `0009_agent_hq_runtime_rls.sql`; authenticated worker identity binding is implemented in `0010_agent_hq_authenticated_worker_identity.sql`. These migrations enable and FORCE RLS on the protected Agent HQ tables, install role-scoped policies and column-level grants, and bind each worker LOGIN to an enabled principal record. Migration `0007_agent_task_access.sql` provides the scoped access registry used for coordinator-parent and QA-review visibility. Migration `0011_agent_hq_readonly_monitor.sql` adds an aggregate-only monitor function with a dedicated NOLOGIN owner. Migration `0012_agent_hq_message_write_capability.sql` routes worker message creation through a narrowly-scoped SECURITY DEFINER function, validates the authenticated role and task ownership, and removes direct message INSERT from the 19 fixed worker LOGINs.
 
 The complete migration chain and catalog/negative-access assertions pass in disposable CI. This is not yet proof that the actual Timeweb database has been provisioned correctly or that its existing roles have the required attributes/passwords. Before live workers can start, provision the exact 19 worker LOGINs plus `agent_supervisor` and `agent_operator`, provision the NOLOGIN function-owner roles, register each unique worker ID, apply the migrations to a verified staging database after backup, and run the staging preflight. Then execute live staging integration tests for claim, heartbeat, messages, runs, artifacts, approvals, supervisor recovery and shutdown. Do not enable workers until those checks pass. Compose role-specific database URL variables are separate and default empty.
 
