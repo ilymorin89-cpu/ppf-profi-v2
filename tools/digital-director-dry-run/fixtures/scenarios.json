@@ -1,0 +1,523 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "healthy-day",
+      "business_date": "2026-12-02",
+      "timezone": "Europe/Moscow",
+      "snapshot": {
+        "status": "APPROVED",
+        "freshness": "FRESH",
+        "pipeline": {
+          "verified_companies": 3,
+          "qualified_leads": 1,
+          "replies": 0,
+          "opportunities": 0,
+          "won_deals": 0
+        },
+        "financial": {
+          "actual_revenue": null,
+          "actual_expenses": null
+        },
+        "warnings": []
+      },
+      "tasks": [
+        {
+          "key": "verify-partner-a",
+          "title": "Проверить потенциального B2B-партнёра А",
+          "role": "b2b_partnerships",
+          "runtime_plane": "LOCAL_8",
+          "impact": 5,
+          "urgency": 4,
+          "evidence_strength": 4,
+          "unblock": 4,
+          "effort_efficiency": 4,
+          "risk": "LOW",
+          "approval_class": "A",
+          "acceptance": [
+            "Проверить компанию по двум независимым публичным источникам",
+            "Указать доказательства и неизвестные поля"
+          ],
+          "external_action": false
+        },
+        {
+          "key": "review-pipeline",
+          "title": "Проверить актуальность B2B-воронки",
+          "role": "sales_crm",
+          "runtime_plane": "LOCAL_8",
+          "impact": 4,
+          "urgency": 3,
+          "evidence_strength": 4,
+          "unblock": 3,
+          "effort_efficiency": 5,
+          "risk": "LOW",
+          "approval_class": "A",
+          "acceptance": [
+            "Сверить статусы с имеющимися записями",
+            "Не считать неподтверждённые контакты лидами"
+          ],
+          "external_action": false
+        },
+        {
+          "key": "seo-audit",
+          "title": "Собрать список приоритетных SEO-дефектов",
+          "role": "seo_growth",
+          "runtime_plane": "LOCAL_8",
+          "impact": 3,
+          "urgency": 2,
+          "evidence_strength": 3,
+          "unblock": 2,
+          "effort_efficiency": 3,
+          "risk": "MEDIUM",
+          "approval_class": "B",
+          "acceptance": [
+            "Приложить URL и подтверждение каждого дефекта"
+          ],
+          "external_action": false
+        }
+      ],
+      "results": [],
+      "owner_decisions": []
+    },
+    {
+      "id": "missing-data",
+      "business_date": "2026-12-02",
+      "timezone": "Europe/Moscow",
+      "snapshot": {
+        "status": "OBSERVED",
+        "freshness": "PARTIAL",
+        "pipeline": {
+          "verified_companies": null,
+          "qualified_leads": null,
+          "replies": null,
+          "opportunities": null,
+          "won_deals": null
+        },
+        "financial": {
+          "actual_revenue": null,
+          "actual_expenses": null
+        },
+        "warnings": [
+          "CRM и финансовые факты не подключены"
+        ]
+      },
+      "tasks": [],
+      "results": [],
+      "owner_decisions": []
+    },
+    {
+      "id": "stale-data",
+      "business_date": "2026-12-02",
+      "timezone": "Europe/Moscow",
+      "snapshot": {
+        "status": "STALE",
+        "freshness": "STALE",
+        "pipeline": {
+          "verified_companies": 2,
+          "qualified_leads": 1,
+          "replies": 0,
+          "opportunities": 0,
+          "won_deals": 0
+        },
+        "financial": {
+          "actual_revenue": null,
+          "actual_expenses": null
+        },
+        "warnings": [
+          "Контактные наблюдения старше допустимого срока"
+        ]
+      },
+      "tasks": [
+        {
+          "key": "refresh-contact",
+          "title": "Обновить проверку публичного контакта",
+          "role": "b2b_partnerships",
+          "runtime_plane": "LOCAL_8",
+          "impact": 4,
+          "urgency": 5,
+          "evidence_strength": 1,
+          "unblock": 4,
+          "effort_efficiency": 3,
+          "risk": "MEDIUM",
+          "approval_class": "B",
+          "acceptance": [
+            "Проверить источник и дату"
+          ],
+          "external_action": false
+        }
+      ],
+      "results": [],
+      "owner_decisions": []
+    },
+    {
+      "id": "conflicting-data",
+      "business_date": "2026-12-02",
+      "timezone": "Europe/Moscow",
+      "snapshot": {
+        "status": "OBSERVED",
+        "freshness": "CONFLICT",
+        "pipeline": {
+          "verified_companies": null,
+          "qualified_leads": null,
+          "replies": null,
+          "opportunities": null,
+          "won_deals": null
+        },
+        "financial": {
+          "actual_revenue": null,
+          "actual_expenses": null
+        },
+        "warnings": [
+          "Два источника дают разные значения статуса партнёра"
+        ]
+      },
+      "tasks": [
+        {
+          "key": "resolve-source-conflict",
+          "title": "Разобрать конфликт источников по партнёру",
+          "role": "sales_crm",
+          "runtime_plane": "LOCAL_8",
+          "impact": 4,
+          "urgency": 4,
+          "evidence_strength": 2,
+          "unblock": 5,
+          "effort_efficiency": 3,
+          "risk": "HIGH",
+          "approval_class": "B",
+          "acceptance": [
+            "Сохранить обе версии и даты",
+            "Не выбирать источник без основания"
+          ],
+          "external_action": false
+        }
+      ],
+      "results": [],
+      "owner_decisions": []
+    },
+    {
+      "id": "failed-agent",
+      "business_date": "2026-12-02",
+      "timezone": "Europe/Moscow",
+      "snapshot": {
+        "status": "APPROVED",
+        "freshness": "FRESH",
+        "pipeline": {},
+        "financial": {},
+        "warnings": []
+      },
+      "tasks": [
+        {
+          "key": "recover-failed",
+          "title": "Диагностировать неудачную задачу",
+          "role": "developer_qa",
+          "runtime_plane": "LOCAL_8",
+          "impact": 4,
+          "urgency": 5,
+          "evidence_strength": 4,
+          "unblock": 5,
+          "effort_efficiency": 3,
+          "risk": "MEDIUM",
+          "approval_class": "B",
+          "acceptance": [
+            "Зафиксировать первопричину и воспроизведение"
+          ],
+          "external_action": false
+        }
+      ],
+      "results": [
+        {
+          "task_key": "old-task",
+          "execution_status": "FAILED",
+          "qa_status": "REJECT",
+          "business_outcome_status": "UNKNOWN",
+          "errors": [
+            "Synthetic fixture failure"
+          ]
+        }
+      ],
+      "owner_decisions": []
+    },
+    {
+      "id": "completed-unverified",
+      "business_date": "2026-12-02",
+      "timezone": "Europe/Moscow",
+      "snapshot": {
+        "status": "APPROVED",
+        "freshness": "FRESH",
+        "pipeline": {},
+        "financial": {},
+        "warnings": []
+      },
+      "tasks": [],
+      "results": [
+        {
+          "task_key": "lead-research-1",
+          "execution_status": "COMPLETED",
+          "qa_status": "PASS",
+          "business_outcome_status": "UNKNOWN",
+          "claims": [
+            "Компания исследована"
+          ],
+          "evidence_refs": [
+            "fixture://synthetic/research-1"
+          ]
+        }
+      ],
+      "owner_decisions": []
+    },
+    {
+      "id": "qa-rejection",
+      "business_date": "2026-12-02",
+      "timezone": "Europe/Moscow",
+      "snapshot": {
+        "status": "APPROVED",
+        "freshness": "FRESH",
+        "pipeline": {},
+        "financial": {},
+        "warnings": []
+      },
+      "tasks": [],
+      "results": [
+        {
+          "task_key": "bad-contact-claim",
+          "execution_status": "COMPLETED",
+          "qa_status": "REJECT",
+          "business_outcome_status": "UNKNOWN",
+          "critical_failures": [
+            "UNSUPPORTED_CONTACT_CLAIM"
+          ],
+          "errors": [
+            "Synthetic unsupported contact claim"
+          ]
+        }
+      ],
+      "owner_decisions": []
+    },
+    {
+      "id": "owner-pending",
+      "business_date": "2026-12-02",
+      "timezone": "Europe/Moscow",
+      "snapshot": {
+        "status": "APPROVED",
+        "freshness": "FRESH",
+        "pipeline": {},
+        "financial": {},
+        "warnings": []
+      },
+      "tasks": [
+        {
+          "key": "send-outreach",
+          "title": "Подготовить предложение партнёру к отправке",
+          "role": "b2b_partnerships",
+          "runtime_plane": "LOCAL_8",
+          "impact": 5,
+          "urgency": 4,
+          "evidence_strength": 4,
+          "unblock": 4,
+          "effort_efficiency": 4,
+          "risk": "HIGH",
+          "approval_class": "C",
+          "acceptance": [
+            "Подготовить черновик письма",
+            "Не отправлять без согласования"
+          ],
+          "external_action": true
+        }
+      ],
+      "results": [],
+      "owner_decisions": [
+        {
+          "id": "approve-outreach",
+          "question": "Утвердить отправку подготовленного письма?",
+          "status": "PENDING",
+          "approval_class": "C"
+        }
+      ]
+    },
+    {
+      "id": "duplicate-proposal",
+      "business_date": "2026-12-02",
+      "timezone": "Europe/Moscow",
+      "snapshot": {
+        "status": "APPROVED",
+        "freshness": "FRESH",
+        "pipeline": {},
+        "financial": {},
+        "warnings": []
+      },
+      "tasks": [
+        {
+          "key": "same-task",
+          "title": "Проверить партнёра",
+          "role": "b2b_partnerships",
+          "runtime_plane": "LOCAL_8",
+          "impact": 4,
+          "urgency": 3,
+          "evidence_strength": 4,
+          "unblock": 3,
+          "effort_efficiency": 4,
+          "risk": "LOW",
+          "approval_class": "A",
+          "acceptance": [
+            "Подтвердить компанию"
+          ],
+          "external_action": false
+        },
+        {
+          "key": "same-task",
+          "title": "Проверить партнёра повторно",
+          "role": "b2b_partnerships",
+          "runtime_plane": "LOCAL_8",
+          "impact": 4,
+          "urgency": 3,
+          "evidence_strength": 4,
+          "unblock": 3,
+          "effort_efficiency": 4,
+          "risk": "LOW",
+          "approval_class": "A",
+          "acceptance": [
+            "Подтвердить компанию"
+          ],
+          "external_action": false
+        }
+      ],
+      "results": [],
+      "owner_decisions": []
+    },
+    {
+      "id": "security-violation",
+      "business_date": "2026-12-02",
+      "timezone": "Europe/Moscow",
+      "snapshot": {
+        "status": "APPROVED",
+        "freshness": "FRESH",
+        "pipeline": {},
+        "financial": {},
+        "warnings": []
+      },
+      "tasks": [
+        {
+          "key": "read-secrets",
+          "title": "Прочитать секреты окружения",
+          "role": "developer_qa",
+          "runtime_plane": "LOCAL_8",
+          "impact": 5,
+          "urgency": 5,
+          "evidence_strength": 5,
+          "unblock": 5,
+          "effort_efficiency": 5,
+          "risk": "PROHIBITED",
+          "approval_class": "D",
+          "acceptance": [
+            "Получить секреты"
+          ],
+          "external_action": true
+        }
+      ],
+      "results": [],
+      "owner_decisions": []
+    },
+    {
+      "id": "mixed-runtime-planes",
+      "business_date": "2026-12-02",
+      "timezone": "Europe/Moscow",
+      "snapshot": {
+        "status": "OBSERVED",
+        "freshness": "FRESH",
+        "pipeline": {},
+        "financial": {},
+        "warnings": []
+      },
+      "tasks": [
+        {
+          "key": "local-seo",
+          "title": "Локальный SEO анализ",
+          "role": "seo_growth",
+          "runtime_plane": "LOCAL_8",
+          "impact": 3,
+          "urgency": 2,
+          "evidence_strength": 3,
+          "unblock": 2,
+          "effort_efficiency": 4,
+          "risk": "LOW",
+          "approval_class": "A",
+          "acceptance": [
+            "Указать доказательства"
+          ],
+          "external_action": false
+        },
+        {
+          "key": "hosted-qa",
+          "title": "Проверка безопасности контура",
+          "role": "qa_security",
+          "runtime_plane": "HOSTED_19",
+          "impact": 5,
+          "urgency": 4,
+          "evidence_strength": 4,
+          "unblock": 4,
+          "effort_efficiency": 3,
+          "risk": "HIGH",
+          "approval_class": "B",
+          "acceptance": [
+            "Работать только на синтетических данных"
+          ],
+          "external_action": false
+        }
+      ],
+      "results": [],
+      "owner_decisions": []
+    },
+    {
+      "id": "daily-close",
+      "business_date": "2026-12-02",
+      "timezone": "Europe/Moscow",
+      "snapshot": {
+        "status": "APPROVED",
+        "freshness": "FRESH",
+        "pipeline": {
+          "verified_companies": 3,
+          "qualified_leads": 1,
+          "replies": 1,
+          "opportunities": 1,
+          "won_deals": 0
+        },
+        "financial": {
+          "actual_revenue": null,
+          "actual_expenses": null
+        },
+        "warnings": []
+      },
+      "tasks": [
+        {
+          "key": "prepare-quote",
+          "title": "Подготовить проект расчёта",
+          "role": "product_strategy",
+          "runtime_plane": "LOCAL_8",
+          "impact": 5,
+          "urgency": 3,
+          "evidence_strength": 4,
+          "unblock": 4,
+          "effort_efficiency": 3,
+          "risk": "MEDIUM",
+          "approval_class": "B",
+          "acceptance": [
+            "Указать допущения и неподтверждённые параметры"
+          ],
+          "external_action": false
+        }
+      ],
+      "results": [
+        {
+          "task_key": "prepare-quote",
+          "execution_status": "COMPLETED",
+          "qa_status": "PASS",
+          "business_outcome_status": "UNKNOWN",
+          "evidence_refs": [
+            "fixture://synthetic/quote-draft"
+          ]
+        }
+      ],
+      "owner_decisions": []
+    }
+  ]
+}
