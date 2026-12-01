@@ -31,6 +31,14 @@ test("high risk work is never dispatched and creates owner decision", () => {
   assert.ok(result.plan.owner_decisions.some(item => item.status === "PENDING"));
 });
 
+test("every external action requires owner approval even when risk is low", () => {
+  const fixture = structuredClone(byId("healthy-day"));
+  fixture.tasks = [{ key:"external-low-risk", title:"Send external message", role:"b2b_partnerships", runtime_plane:"LOCAL_8", impact:5, urgency:5, evidence_strength:5, unblock:5, effort_efficiency:5, risk:"LOW", approval_class:"A", external_action:true, acceptance:["Draft only"] }];
+  const result = buildDailyPlan(fixture);
+  assert.equal(result.plan.top_outcomes[0].gate, "OWNER_APPROVAL_REQUIRED");
+  assert.equal(result.plan.top_outcomes[0].dispatch_state, "NOT_DISPATCHED");
+});
+
 test("prohibited security task is excluded", () => {
   const result = buildDailyPlan(byId("security-violation"));
   assert.equal(result.plan.top_outcomes.length, 0);
