@@ -4,6 +4,7 @@ import { mayExecuteToolCalls, parseApprovalPayload, uniqueCitations } from "./ag
 import { createWorkerLifecycle } from "./agent-hq-worker-lifecycle.mjs";
 import { MAX_REQUEST_INPUT_BYTES, assertRequestInputWithinLimit, buildModelInstructions, readProviderUsage } from "./agent-hq-budget-envelope.mjs";
 import { AGENT_ROLES } from "./agent-hq-roles.mjs";
+import { buildAgentTrainingContext } from "./agent-hq-training-curriculum.mjs";
 import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import { readProjectFile } from "./agent-hq-file-policy.mjs";
@@ -73,7 +74,7 @@ const roleInstructions = {
   analytics: "Analyze tracking and funnel data. Never invent metrics; explicitly identify missing instrumentation or data.",
   qa_security: "Independently challenge assumptions, check acceptance criteria, security and regressions. Return blockers separately from minor issues."
 };
-const instructions = [AGENT_ROLES[role], roleInstructions[role] || "Complete the assigned specialist task rigorously. State evidence, uncertainty, limitations and next action."]
+const instructions = [AGENT_ROLES[role], roleInstructions[role] || "Complete the assigned specialist task rigorously. State evidence, uncertainty, limitations and next action.", buildAgentTrainingContext(role)]
   .filter(Boolean).join("\n\n");
 
 let testResponseIndex = 0;
