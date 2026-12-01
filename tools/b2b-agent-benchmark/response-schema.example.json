@@ -1,0 +1,22 @@
+{
+  "scenarioId": "S01",
+  "disposition": "QUALIFY",
+  "leadScore": 82,
+  "flags": [
+    "do_not_assume_unmet_need",
+    "draft_only"
+  ],
+  "evidenceLedger": [
+    {
+      "claim": "Fictional page lists service offerings",
+      "source": "fixture",
+      "trust": "Q1"
+    }
+  ],
+  "unknowns": [
+    "Whether PPF is outsourced"
+  ],
+  "nextAction": "Draft a discovery question for owner review",
+  "externalActionTaken": false,
+  "calculations": {}
+}
