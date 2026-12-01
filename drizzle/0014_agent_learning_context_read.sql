@@ -10,7 +10,7 @@ BEGIN
 END
 $owner$;
 
-GRANT SELECT (id,scope,agent_role,title,content,version,valid_from,valid_until)
+GRANT SELECT (id,scope,agent_role,title,content,status,version,valid_from,valid_until)
   ON public.agent_knowledge_entries TO agent_hq_runtime_fn_owner;
 
 DROP POLICY IF EXISTS learning_runtime_context_read ON public.agent_knowledge_entries;
