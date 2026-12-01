@@ -4,7 +4,7 @@ import { mayExecuteToolCalls, parseApprovalPayload, uniqueCitations } from "./ag
 import { createWorkerLifecycle } from "./agent-hq-worker-lifecycle.mjs";
 import { MAX_REQUEST_INPUT_BYTES, assertRequestInputWithinLimit, buildModelInstructions, readProviderUsage } from "./agent-hq-budget-envelope.mjs";
 import { AGENT_ROLES } from "./agent-hq-roles.mjs";
-import { buildAgentTrainingContext } from "./agent-hq-training-curriculum.mjs";
+import { buildAgentTrainingContext } from "../src/agent-hq/learning/agent-hq-training-curriculum.mjs";
 import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import { readProjectFile } from "./agent-hq-file-policy.mjs";

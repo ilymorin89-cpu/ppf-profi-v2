@@ -9,6 +9,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY scripts ./scripts
 COPY drizzle ./drizzle
 COPY src/server ./src/server
+COPY src/agent-hq/learning/agent-hq-training-curriculum.mjs ./src/agent-hq/learning/agent-hq-training-curriculum.mjs
 
 EXPOSE 8080
 CMD ["node", "scripts/agent-hq-health.mjs"]
