@@ -36,7 +36,7 @@ test("workers retrieve only approved current global and own-role knowledge", asy
           (${item.scope},${item.role},${marker + ":" + item.key},${item.content},
            ${item.status},1,${validFrom},${validUntil},
            ${item.status === "approved" ? "test-owner" : null},
-           ${item.status === "approved" ? new Date() : null},"retrieval-test")
+           ${item.status === "approved" ? new Date() : null,${"retrieval-test"})
         RETURNING id
       `;
       ids[item.key] = row.id;
