@@ -70,6 +70,8 @@ for migration in \
 done
 psql "$SOURCE_URL" -v ON_ERROR_STOP=1 -f tests/agent-hq-register-test-workers.sql
 psql "$SOURCE_URL" -v ON_ERROR_STOP=1 -f drizzle/0012_agent_hq_message_write_capability.sql
+psql "$SOURCE_URL" -v ON_ERROR_STOP=1 -f drizzle/0013_agent_learning_center.sql
+psql "$SOURCE_URL" -v ON_ERROR_STOP=1 -f drizzle/0014_agent_learning_context_read.sql
 psql "$SOURCE_URL" -v ON_ERROR_STOP=1 -f tests/agent-hq-role-isolation.sql
 
 # Insert a deterministic data marker, create a physical backup, then restore it.
