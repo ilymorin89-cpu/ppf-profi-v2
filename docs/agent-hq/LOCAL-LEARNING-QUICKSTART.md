@@ -74,3 +74,25 @@ Only approved records are returned by search. Approval is a local operator actio
 ## Current limitation
 
 The first local importer consumes an explicit JSON export bundle. It does not yet connect directly to the running task queue or automatically read Agent HQ PostgreSQL. This keeps the initial local test isolated and avoids connecting the laptop to staging or production databases.
+
+
+## FUTURE 2030 local update and offline training
+
+The branch includes a role curriculum for all 19 registered agents. The worker runtime adds the common and role-specific curriculum to each worker's instruction context. This changes operating instructions; it does not fine-tune model weights.
+
+After the branch is reviewed and deliberately checked out on the Windows computer, run from the repository root:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\PPF-PROFI-FUTURE-2030-Update-And-Train.ps1 -RepositoryPath "D:\PPF-PROFI-AGENTS"
+```
+
+The script:
+1. Requires the exact FUTURE 2030 branch and a clean Git working tree.
+2. Fetches and fast-forward updates only that branch (or use `-SkipPull` to validate the already checked-out revision).
+3. Installs pinned dependencies only if `node_modules` is absent, using `npm ci --ignore-scripts`.
+4. Runs role-registry, curriculum and local-learning tests.
+5. Runs an offline curriculum self-check for all 19 roles.
+
+No API key is used. No provider, web search, database, staging, production, deployment, outreach, publishing or spending action is performed.
+
+The current local store still requires explicit artifact-bundle import and owner approval. This command does not silently promote candidate memories or claim that a language model was fine-tuned. Approved-memory retrieval into worker prompts and server-side staging sync remain separate gated tasks.
