@@ -10,6 +10,7 @@ COPY scripts ./scripts
 COPY drizzle ./drizzle
 COPY src/server ./src/server
 COPY src/agent-hq/learning/agent-hq-training-curriculum.mjs ./src/agent-hq/learning/agent-hq-training-curriculum.mjs
+COPY src/agent-hq/learning/approved-knowledge-context.mjs ./src/agent-hq/learning/approved-knowledge-context.mjs
 
 EXPOSE 8080
 CMD ["node", "scripts/agent-hq-health.mjs"]
