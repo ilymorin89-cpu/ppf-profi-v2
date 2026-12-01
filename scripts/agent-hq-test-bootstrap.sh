@@ -24,6 +24,7 @@ psql "$AGENT_HQ_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f /workspace/drizzle/0010
 psql "$AGENT_HQ_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f /workspace/drizzle/0011_agent_hq_readonly_monitor.sql
 psql "$AGENT_HQ_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f /workspace/drizzle/0012_agent_hq_message_write_capability.sql
 psql "$AGENT_HQ_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f /workspace/drizzle/0013_agent_learning_center.sql
+psql "$AGENT_HQ_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f /workspace/drizzle/0014_agent_learning_context_read.sql
 
 echo "Asserting that the migration chain installed the runtime RLS boundary..."
 psql "$AGENT_HQ_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f /workspace/tests/agent-hq-role-isolation.sql
