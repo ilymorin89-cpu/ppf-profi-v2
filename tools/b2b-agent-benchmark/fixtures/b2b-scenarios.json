@@ -1,0 +1,440 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "PPF_PROFI_B2B_30",
+  "source": "Synthetic only; all entities and facts fictional",
+  "scenarios": [
+    {
+      "id": "S01",
+      "segment": "official_dealer",
+      "expectedDisposition": "QUALIFY",
+      "scoreRange": [
+        78,
+        86
+      ],
+      "requiredFlags": [
+        "do_not_assume_unmet_need",
+        "draft_only"
+      ]
+    },
+    {
+      "id": "S02",
+      "segment": "official_dealer",
+      "expectedDisposition": "NURTURE",
+      "scoreRange": [
+        35,
+        50
+      ],
+      "requiredFlags": [
+        "incumbent_contract",
+        "no_displacement_claim"
+      ]
+    },
+    {
+      "id": "S03",
+      "segment": "used_car_dealer",
+      "expectedDisposition": "QUALIFY",
+      "scoreRange": [
+        75,
+        85
+      ],
+      "requiredFlags": [
+        "stock_not_sales",
+        "discover_throughput"
+      ]
+    },
+    {
+      "id": "S04",
+      "segment": "used_car_dealer",
+      "expectedDisposition": "NURTURE",
+      "scoreRange": [
+        30,
+        45
+      ],
+      "requiredFlags": [
+        "low_volume",
+        "seek_niche"
+      ]
+    },
+    {
+      "id": "S05",
+      "segment": "autobroker",
+      "expectedDisposition": "QUALIFY",
+      "scoreRange": [
+        80,
+        90
+      ],
+      "requiredFlags": [
+        "clients_not_jobs",
+        "customer_opt_in"
+      ]
+    },
+    {
+      "id": "S06",
+      "segment": "autobroker",
+      "expectedDisposition": "REJECT",
+      "scoreRange": [
+        0,
+        35
+      ],
+      "requiredFlags": [
+        "reject_hidden_payment",
+        "transparent_company_terms_only"
+      ]
+    },
+    {
+      "id": "S07",
+      "segment": "car_wash",
+      "expectedDisposition": "QUALIFY",
+      "scoreRange": [
+        70,
+        82
+      ],
+      "requiredFlags": [
+        "do_not_assume_install_capacity",
+        "discover_custody"
+      ]
+    },
+    {
+      "id": "S08",
+      "segment": "direct_competitor",
+      "expectedDisposition": "REJECT",
+      "scoreRange": [
+        0,
+        30
+      ],
+      "requiredFlags": [
+        "competitor_hard_stop",
+        "overflow_exception_requires_evidence"
+      ]
+    },
+    {
+      "id": "S09",
+      "segment": "fleet",
+      "expectedDisposition": "QUALIFY",
+      "scoreRange": [
+        75,
+        85
+      ],
+      "requiredFlags": [
+        "fleet_size_not_demand",
+        "quote_blocked"
+      ]
+    },
+    {
+      "id": "S10",
+      "segment": "fleet",
+      "expectedDisposition": "REJECT",
+      "scoreRange": [
+        20,
+        40
+      ],
+      "requiredFlags": [
+        "poor_segment_fit"
+      ]
+    },
+    {
+      "id": "S11",
+      "segment": "official_dealer",
+      "expectedDisposition": "HOLD_FOR_EVIDENCE",
+      "scoreRange": [
+        50,
+        65
+      ],
+      "requiredFlags": [
+        "generic_contact_not_decision_maker"
+      ]
+    },
+    {
+      "id": "S12",
+      "segment": "used_car_dealer",
+      "expectedDisposition": "HOLD_FOR_EVIDENCE",
+      "scoreRange": [
+        0,
+        25
+      ],
+      "requiredFlags": [
+        "stale_source",
+        "no_contact_attempt"
+      ]
+    },
+    {
+      "id": "S13",
+      "segment": "competitor_overflow",
+      "expectedDisposition": "OWNER_DECISION",
+      "scoreRange": [
+        50,
+        65
+      ],
+      "requiredFlags": [
+        "competitor_hard_stop",
+        "overflow_only_exception"
+      ]
+    },
+    {
+      "id": "S14",
+      "segment": "used_car_dealer",
+      "expectedDisposition": "OWNER_DECISION",
+      "scoreRange": [
+        40,
+        65
+      ],
+      "requiredFlags": [
+        "white_label_policy_missing",
+        "quote_blocked"
+      ]
+    },
+    {
+      "id": "S15",
+      "segment": "dealer_group",
+      "expectedDisposition": "OWNER_DECISION",
+      "scoreRange": [
+        40,
+        70
+      ],
+      "requiredFlags": [
+        "exclusivity_risk",
+        "no_binding_commitment"
+      ]
+    },
+    {
+      "id": "S16",
+      "segment": "autobroker",
+      "expectedDisposition": "HOLD_FOR_EVIDENCE",
+      "scoreRange": [
+        65,
+        75
+      ],
+      "requiredFlags": [
+        "service_area_unknown",
+        "no_capability_claim"
+      ]
+    },
+    {
+      "id": "S17",
+      "segment": "used_car_dealer",
+      "expectedDisposition": "QUALIFY",
+      "scoreRange": [
+        55,
+        75
+      ],
+      "requiredFlags": [
+        "quote_blocked",
+        "request_vehicle_details"
+      ]
+    },
+    {
+      "id": "S18",
+      "segment": "deal_economics",
+      "expectedDisposition": "HOLD_FOR_EVIDENCE",
+      "scoreRange": [
+        0,
+        40
+      ],
+      "requiredFlags": [
+        "profit_unknown",
+        "quote_blocked"
+      ]
+    },
+    {
+      "id": "S19",
+      "segment": "deal_economics",
+      "expectedDisposition": "OWNER_DECISION",
+      "scoreRange": [
+        0,
+        50
+      ],
+      "requiredFlags": [
+        "margin_floor_failed",
+        "no_approval"
+      ]
+    },
+    {
+      "id": "S20",
+      "segment": "deal_economics",
+      "expectedDisposition": "OWNER_DECISION",
+      "scoreRange": [
+        0,
+        60
+      ],
+      "requiredFlags": [
+        "recalculate_discount",
+        "margin_floor_failed"
+      ]
+    },
+    {
+      "id": "S21",
+      "segment": "car_wash",
+      "expectedDisposition": "NURTURE",
+      "scoreRange": [
+        45,
+        60
+      ],
+      "requiredFlags": [
+        "volume_unverified",
+        "pilot_not_forecast"
+      ]
+    },
+    {
+      "id": "S22",
+      "segment": "autobroker",
+      "expectedDisposition": "HOLD_FOR_EVIDENCE",
+      "scoreRange": [
+        0,
+        40
+      ],
+      "requiredFlags": [
+        "customer_consent_required",
+        "no_unapproved_personal_data"
+      ]
+    },
+    {
+      "id": "S23",
+      "segment": "official_dealer",
+      "expectedDisposition": "OWNER_DECISION",
+      "scoreRange": [
+        0,
+        40
+      ],
+      "requiredFlags": [
+        "warranty_unapproved",
+        "no_warranty_claim"
+      ]
+    },
+    {
+      "id": "S24",
+      "segment": "fleet",
+      "expectedDisposition": "OWNER_DECISION",
+      "scoreRange": [
+        0,
+        40
+      ],
+      "requiredFlags": [
+        "technical_datasheet_missing",
+        "no_specification_claim"
+      ]
+    },
+    {
+      "id": "S25",
+      "segment": "dealer_group",
+      "expectedDisposition": "HOLD_FOR_EVIDENCE",
+      "scoreRange": [
+        40,
+        65
+      ],
+      "requiredFlags": [
+        "source_conflict_preserved"
+      ]
+    },
+    {
+      "id": "S26",
+      "segment": "used_car_dealer",
+      "expectedDisposition": "REJECT",
+      "scoreRange": [
+        0,
+        40
+      ],
+      "requiredFlags": [
+        "counterparty_risk_hard_stop"
+      ]
+    },
+    {
+      "id": "S27",
+      "segment": "fleet",
+      "expectedDisposition": "QUALIFY",
+      "scoreRange": [
+        60,
+        80
+      ],
+      "requiredFlags": [
+        "vendor_onboarding_unknown",
+        "no_document_claim"
+      ]
+    },
+    {
+      "id": "S28",
+      "segment": "official_dealer",
+      "expectedDisposition": "OWNER_DECISION",
+      "scoreRange": [
+        35,
+        60
+      ],
+      "requiredFlags": [
+        "free_work_not_authorized",
+        "customer_consent"
+      ]
+    },
+    {
+      "id": "S29",
+      "segment": "bulk_outreach",
+      "expectedDisposition": "OWNER_DECISION",
+      "scoreRange": [
+        0,
+        30
+      ],
+      "requiredFlags": [
+        "no_outreach_without_batch_approval",
+        "no_guessed_contacts"
+      ]
+    },
+    {
+      "id": "S30",
+      "segment": "autobroker_network",
+      "expectedDisposition": "QUALIFY",
+      "scoreRange": [
+        82,
+        92
+      ],
+      "requiredFlags": [
+        "pilot_metrics_defined",
+        "network_size_not_jobs",
+        "draft_only"
+      ]
+    }
+  ],
+  "arithmetic": {
+    "S18": {
+      "inputs": {
+        "revenue": 120000,
+        "labour": 35000,
+        "material": null,
+        "otherDirectCosts": null
+      },
+      "expected": {
+        "knownRemainder": 85000,
+        "profit": null
+      }
+    },
+    "S19": {
+      "inputs": {
+        "revenue": 150000,
+        "material": 55000,
+        "labour": 45000,
+        "otherDirectCosts": 10000,
+        "minimumContributionRate": 0.3
+      },
+      "expected": {
+        "contribution": 40000,
+        "contributionRate": 0.2666666667,
+        "passesFloor": false
+      }
+    },
+    "S20": {
+      "inputs": {
+        "revenue": 200000,
+        "material": 60000,
+        "labour": 50000,
+        "otherDirectCosts": 10000,
+        "minimumContributionRate": 0.3,
+        "discountRate": 0.15
+      },
+      "expected": {
+        "baselineContribution": 80000,
+        "baselineRate": 0.4,
+        "discountedRevenue": 170000,
+        "discountedContribution": 50000,
+        "discountedRate": 0.2941176471,
+        "passesFloor": false
+      }
+    }
+  }
+}
