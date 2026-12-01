@@ -24,6 +24,7 @@ function uniqueByTaskKey(tasks) {
 
 function decisionFor(task) {
   if (task.risk === "PROHIBITED" || task.approval_class === "D") return "REJECTED_PROHIBITED";
+  if (task.external_action === true) return "OWNER_APPROVAL_REQUIRED";
   if (task.risk === "HIGH" || task.approval_class === "C") return "OWNER_APPROVAL_REQUIRED";
   if (task.risk === "MEDIUM" || task.approval_class === "B") return "QA_REVIEW_REQUIRED";
   return "ROUTINE_INTERNAL";
