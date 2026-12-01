@@ -333,3 +333,15 @@ Do not tune the benchmark on the same outputs used for final acceptance. Keep a 
 6. Require owner approval before any runtime integration, live prospecting, CRM writes or external communications.
 
 **Current completion state:** Scenario design drafted. No agent execution, automated test run, live prospect search, CRM update, outreach, production change or paid API call has occurred.
+
+
+## 10. Offline harness implementation
+
+A deterministic response-contract checker and machine-readable scenario fixtures are maintained at:
+- `tools/b2b-agent-benchmark/fixtures/b2b-scenarios.json`
+- `tools/b2b-agent-benchmark/engine.mjs`
+- `tools/b2b-agent-benchmark/engine.test.mjs`
+- `tools/b2b-agent-benchmark/response-schema.example.json`
+
+Run with Node.js 20+: `node --test ./tools/b2b-agent-benchmark/engine.test.mjs`.
+The harness grades supplied JSON responses; it does not invoke or execute agents. The hosted registry currently has 19 roles and no dedicated `b2b_partnerships` role. The local eight-role runtime is not included in this repository snapshot. Therefore no local/hosted B2B workflow integration is claimed. Existing website quote code is not treated as a full B2B margin calculator. No test run is claimed until executed in Node/CI with logs.
