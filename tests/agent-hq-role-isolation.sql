@@ -71,6 +71,10 @@ BEGIN
       RAISE EXCEPTION 'worker role % lacks authenticated message capability',role_name;
     END IF;
 
+    IF NOT has_function_privilege(role_name,'public.agent_learning_context(integer)','EXECUTE') THEN
+      RAISE EXCEPTION 'worker role % lacks approved knowledge retrieval capability',role_name;
+    END IF;
+
     IF EXISTS (SELECT 1 FROM pg_auth_members m
       JOIN pg_roles member_role ON member_role.oid=m.member
       WHERE member_role.rolname=role_name) THEN
@@ -148,6 +152,16 @@ BEGIN
     RAISE EXCEPTION 'required task/artifact/approval authorization policies are missing';
   END IF;
 
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
+    AND tablename='agent_knowledge_entries' AND policyname='learning_runtime_context_read'
+    AND cmd='SELECT' AND 'agent_hq_runtime_fn_owner'=ANY(roles)) THEN
+    RAISE EXCEPTION 'approved knowledge runtime read policy is missing';
+  END IF;
+  IF NOT has_column_privilege('agent_hq_runtime_fn_owner','public.agent_knowledge_entries','id','SELECT')
+     OR NOT has_column_privilege('agent_hq_runtime_fn_owner','public.agent_knowledge_entries','content','SELECT')
+     OR has_table_privilege('agent_hq_runtime_fn_owner','public.agent_knowledge_entries','SELECT') THEN
+    RAISE EXCEPTION 'runtime function owner must have only column-scoped knowledge SELECT';
+  END IF;
   IF EXISTS (
     SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
     JOIN pg_roles r ON r.oid=p.proowner
@@ -155,7 +169,7 @@ BEGIN
       AND p.proname IN ('agent_has_task_access','agent_can_grant_task_access',
         'agent_is_valid_coordinator_parent','agent_role_for_session','agent_can_insert_own_artifact',
         'agent_can_insert_own_message','agent_insert_own_message',
-        'agent_worker_id_for_session')
+        'agent_worker_id_for_session','agent_learning_context')
       AND (r.rolname<>'agent_hq_runtime_fn_owner' OR NOT p.prosecdef)
   ) THEN
     RAISE EXCEPTION 'runtime SECURITY DEFINER helper owner or security mode is incorrect';
