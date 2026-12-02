@@ -161,3 +161,29 @@ Keep this section updated after each audit:
 4. Review the non-Draft main-based PRs separately; non-Draft is not equivalent to approval or merge authorization.
 5. Close or archive stale PRs only after checking owner intent and preserving useful work; no PR was closed or merged during this audit.
 6. No deployments, migrations, production writes, outreach, or paid calls were performed in this backlog pass.
+
+
+## Commit ancestry and branch-overlap audit — 2026-12-02
+
+Read-only comparison against current `main` was run using the PR head commit SHAs. This is a commit/file comparison, not a merge-conflict simulation and not a test result.
+
+### Confirmed branch facts
+
+- **PR #162** (`32d2850a64cddad61b5cab39a1ddcb482955d561`) compares as `diverged`: 37 commits ahead, 2 behind; merge base `6a9cd68f9b2030859f7187ea7f9c8074e9b70279`. Its compare reports 14 changed files, including runtime worker/bus, file-policy, usage migration `0006_agent_run_events.sql`, tests and OpenSEO adapter. Its own description says local tests and isolated PostgreSQL integration were not run. **Review separately; do not merge without tests.**
+- **PR #131** and **PR #139** share merge base `9d7ef78b0806eb8bf4bd3534e783a910b5053148` and both compare as diverged from main, 6 commits behind. #131 is 414 commits ahead; #139 is 480 ahead. #139 includes a broad accumulated Agent HQ implementation (Compose, migrations, runtime, staging, tests), not merely its final principal-registration fix. Review the complete branch against main, not only the PR's last patch.
+- **PR #167** compares as diverged, 545 ahead / 6 behind, with the same merge base `9d7ef78b0806eb8bf4bd3534e783a910b5053148`. Its changed-file inventory contains much of the runtime/security/staging stack plus Learning Center migration `0013` and collector/core. This is a large accumulated feature branch, not an isolated Learning Center foundation.
+- **PR #178** compares as diverged, 640 ahead / 6 behind, with the same merge base. Its file inventory spans runtime, security migrations `0005–0015`, Learning Center, local training, business benchmark tooling and strategy documents. Its final application test is a deterministic fixture, not a live model experiment.
+- **PR #179** is a documentation-only register branch based on main at its creation; it remains Draft and unmerged. It is not a code integration candidate.
+
+### Canonicalization decision
+
+1. Treat the runtime/security/staging line ending in **#139** and the Learning Center line ending in **#178** as accumulated branches requiring a clean, file-by-file rebase/cherry-pick plan. Do not merge the stacked PRs one by one as if each were independent.
+2. Keep **#162** as a separate review candidate: it is smaller and main-based in intent, but diverged and untested. Its safety/budget work overlaps accumulated runtime branches; compare those implementations before selecting one canonical source.
+3. For Learning Center, use **one canonical implementation chain only**. #167's foundation and #172–178's later training/evidence chain overlap materially in their cumulative file inventories. Choose the code path after review of migrations, worker imports, capability/RLS and tests; do not deploy both stacks or apply migrations to production.
+4. Prioritize a fresh branch from current main containing only the smallest validated security/runtime slice, then isolated tests. Any branch creation, cherry-pick, PR replacement or closure is a separate owner-visible action; this audit performed none.
+
+### Limitations / status
+
+- GitHub compare reports commit counts and changed-file summaries; it does not prove which individual change is already semantically implemented, nor guarantee conflict-free merge.
+- No code branches were modified, PRs merged/closed, CI rerun, database touched, deployment performed, agent enabled, external outreach sent, or paid model call made in this audit.
+- Next gate: inspect current main files and each candidate's patch for security-critical migrations/RLS and test scripts; run tests on an isolated local or disposable CI environment before proposing any merge.
