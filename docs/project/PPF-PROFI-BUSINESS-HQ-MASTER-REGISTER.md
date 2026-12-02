@@ -93,3 +93,71 @@ Keep this section updated after each audit:
 - First business KPI and measured result:
 - Top blocker:
 - Owner decision required:
+
+
+## Additional backlog audit — open PRs beyond Learning Center
+
+**GitHub snapshot:** 2026-12-02. This list was obtained from the repository's open-PR listing. It is an inventory for triage, not a declaration that the code is correct or ready to merge.
+
+### Newer architecture / future strategy chain
+
+- [#171 Collective Intelligence: memory, reasoning, uncertainty and self-improvement](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/171) — Draft; based on #170.
+- [#170 Digital Twin + Knowledge Sync architecture and implementation plan](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/170) — Draft; based on #169.
+- [#169 FUTURE 2030 shared curriculum and safe local update/training](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/169) — Draft; based on #168.
+- [#168 offline local learning memory / hybrid mode](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/168) — Draft; based on #167.
+- [#167 staging-only Learning Center v1 foundation](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/167) — Draft; based on #166.
+
+**Audit finding:** these are separate stacked proposals and overlap conceptually with #172–178. Before implementation, compare both chains and choose one canonical sequence; do not merge parallel versions of the same learning architecture without a diff-level reconciliation.
+
+### Runtime, security and staging chain
+
+- [#166 staging documentation aligned with migration 0012](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/166) — Draft; based on #165.
+- [#165 bounded project file reads](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/165) — Draft; based on #164.
+- [#164 selective safe project-read and role-tool port](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/164) — Draft; based on #157.
+- [#157 clean message capability / CI](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/157) — Draft; based on #139.
+- [#139 register worker principals before grants](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/139) — Draft; based on #138.
+- [#138 isolate deterministic CI task queues](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/138) — Draft; based on #137.
+- [#137 19-role Compose runtime with isolated PostgreSQL logins](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/137) — Draft; based on #136.
+- [#136 bounded model input and budget evidence](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/136) — Draft; based on #134.
+- [#134 staging identity provisioning order](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/134) — Draft; based on #133.
+- [#133 four-agent no-egress orchestration proof](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/133) — Draft; based on #132.
+- [#132 CI DB connectivity diagnostic paths](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/132) — Draft; based on #131.
+- [#131 safe Timeweb PostgreSQL connectivity diagnostics](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/131) — Draft; based on #130 (parent not present in the recent PR snapshot; re-check ancestry).
+
+**Audit finding:** this older chain contains important operational work—runtime principals, CI queue isolation, no-egress orchestration, bounded inputs, staging identity and DB diagnostics. These items must be reconciled against the newer PRs and current `main`; the existence of a Draft PR does not establish that the fix is absent from main, nor that it was safely completed. Check commit ancestry and file diffs before reopening work.
+
+### Additional safety / test branches
+
+- [#122 bind idempotency keys to provider evidence](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/122) — Draft.
+- [#121 force launcher onto isolated no-egress test stack](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/121) — Draft.
+- [#120 narrow trusted budget function-owner privileges](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/120) — Draft.
+- [#119 align simulator with fail-closed test preflight](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/119) — Draft.
+- [#117 revert accidental preflight file from main](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/117) — Draft; base main. Confirm whether this revert is still necessary before any action.
+
+### Product, SEO and growth proposals
+
+- [#163 car landing page array syntax fix](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/163) — open, non-Draft; based on main.
+- [#162 Agent HQ runtime, safety and usage accounting](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/162) — open, non-Draft; based on main. High-priority review candidate because it touches runtime controls and accounting.
+- [#158 expand PPF brand hub](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/158) — Draft, based on main.
+- [#89 cited web research and read-only GitHub inspection](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/89) — Draft, based on main.
+- [#88 VK static content and image-generation roles](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/88) — Draft, based on main.
+- [#86 Agent HQ foundation](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/86) — Draft, based on main.
+- [#79 Growth Bot v2: budget guard, audit log and control panel](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/79) — Draft, based on main; compare with current Agent HQ mobile-control and budget-governance plans.
+- [#63 homepage hero redesign](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/63) — Draft, based on main.
+
+### Older open PRs with a main base
+
+- [#85 Yandex Metrika Webvisor](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/85) — open, non-Draft; review privacy/consent and production analytics configuration before merge.
+- [#78 cache pricing catalog](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/78) — open, non-Draft; performance change, validate tests and pricing correctness.
+- [#65 contrast and typography improvements](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/65) — open, non-Draft; UI/accessibility review.
+- [#58 Google Analytics 4 environment-based setup](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/58) — open, non-Draft; verify current analytics config and consent requirements.
+- [#52 listings reference: remove personal email and confirm Telegram](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/52) — open, non-Draft; check whether information remains current and safe to publish.
+
+## Backlog triage rules
+
+1. First compare each PR's changed files and commits with current `main`; a stale open PR may already be superseded.
+2. Group overlapping PRs and choose a single canonical implementation chain.
+3. Prioritize security, queue correctness, staging isolation, budget enforcement, and observability over new features.
+4. Review the non-Draft main-based PRs separately; non-Draft is not equivalent to approval or merge authorization.
+5. Close or archive stale PRs only after checking owner intent and preserving useful work; no PR was closed or merged during this audit.
+6. No deployments, migrations, production writes, outreach, or paid calls were performed in this backlog pass.
