@@ -58,8 +58,10 @@ BEGIN
 END
 $send_message$;
 
+GRANT CREATE ON SCHEMA public TO agent_hq_runtime_fn_owner;
 ALTER FUNCTION public.agent_send_message(BIGINT,UUID,TEXT,TEXT,TEXT,TEXT,TEXT)
   OWNER TO agent_hq_runtime_fn_owner;
+REVOKE CREATE ON SCHEMA public FROM agent_hq_runtime_fn_owner;
 REVOKE ALL ON FUNCTION public.agent_send_message(BIGINT,UUID,TEXT,TEXT,TEXT,TEXT,TEXT) FROM PUBLIC;
 DO $grant_send$
 DECLARE role_name TEXT;
