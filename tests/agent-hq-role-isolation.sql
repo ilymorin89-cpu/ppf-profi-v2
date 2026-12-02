@@ -103,11 +103,23 @@ BEGIN
     WHERE n.nspname='public'
       AND p.proname IN ('agent_has_task_access','agent_can_grant_task_access',
         'agent_is_valid_coordinator_parent','agent_role_for_session','agent_can_insert_own_artifact',
-        'agent_can_insert_own_message',
+        'agent_can_insert_own_message','agent_send_message',
         'agent_worker_id_for_session')
       AND (r.rolname<>'agent_hq_runtime_fn_owner' OR NOT p.prosecdef)
   ) THEN
     RAISE EXCEPTION 'runtime SECURITY DEFINER helper owner or security mode is incorrect';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
+    AND tablename='agent_messages' AND policyname='message_insert_runtime_owner'
+    AND roles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='agent_hq_runtime_fn_owner')]) THEN
+    RAISE EXCEPTION 'trusted runtime owner message INSERT policy is missing';
+  END IF;
+  IF has_function_privilege('agent_qa_security',
+      'public.agent_send_message(bigint,uuid,text,text,text,text,text)','EXECUTE') IS NOT TRUE
+     OR has_function_privilege('public',
+      'public.agent_send_message(bigint,uuid,text,text,text,text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'trusted message function must be executable by workers, not PUBLIC';
   END IF;
 END
 $assert$;
