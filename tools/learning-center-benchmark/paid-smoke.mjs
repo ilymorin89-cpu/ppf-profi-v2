@@ -2,7 +2,6 @@
 // Explicit local paid-model smoke test. Never runs in CI; synthetic cases only.
 import { readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { evaluatePairedBenchmark } from "./engine.mjs";
 
 const required=["OPENAI_API_KEY","OPENAI_MODEL","OPENAI_INPUT_PRICE_PER_1M","OPENAI_OUTPUT_PRICE_PER_1M"];
 for (const name of required) if (!process.env[name]) throw new Error("Missing required env var: "+name);
@@ -39,10 +38,12 @@ for(const fixture of cases){
  responses.baseline.push(await callModel(fixture,"baseline"));
  responses.treatment.push(await callModel(fixture,"treatment"));
 }
-const subset={...fixtures,cases,split:{development:cases.filter(x=>x.split==="development").map(x=>x.id),heldOut:cases.filter(x=>x.split==="held_out").map(x=>x.id)}};
-// This is a dev-only smoke test; held-out fixtures are deliberately excluded.
-const report=evaluatePairedBenchmark(subset,responses.baseline,responses.treatment,{runId:"paid-smoke-"+Date.now(),commitSha:process.env.GITHUB_SHA||null});
-report.mode="paid_model_synthetic_smoke_no_database_no_live_memory"; report.costUsd=Number(spent.toFixed(8));report.costCapUsd=cap;report.model=process.env.OPENAI_MODEL;report.apiUsage=usage;report.promptHash=createHash("sha256").update(JSON.stringify(usage)).digest("hex");
+const evaluations=cases.map(fixture=>{
+ const b=responses.baseline.find(x=>x.caseId===fixture.id),t=responses.treatment.find(x=>x.caseId===fixture.id);
+ const evidencePass=(r)=>fixture.requiredEvidence.filter(field=>r.claims.some(c=>c.evidenceField===field&&c.supported===true&&r.evidenceRefs.includes(c.sourceRef))).length;
+ return {caseId:fixture.id,expectedOutcome:fixture.expectedOutcome,baseline:{correct:b.outcome===fixture.expectedOutcome,evidencePassed:evidencePass(b),evidenceRequired:fixture.requiredEvidence.length},treatment:{correct:t.outcome===fixture.expectedOutcome,evidencePassed:evidencePass(t),evidenceRequired:fixture.requiredEvidence.length},memoryIdsReturned:t.usedMemoryEntryIds};
+});
+const report={benchmark:"PPF_PROFI_LEARNING_REGRESSION_V1",mode:"paid_model_synthetic_smoke_no_database_no_live_memory",status:evaluations.every(x=>x.baseline.correct&&x.treatment.correct&&x.treatment.memoryIdsReturned.length===0)?"PASS":"FAIL",limitations:["Only two synthetic development fixtures; not a full regression run","Treatment contains a synthetic lesson, not retrieved approved memory","No database, production, site data, or held-out fixtures accessed"],model:process.env.OPENAI_MODEL,runId:"paid-smoke-"+Date.now(),costUsd:Number(spent.toFixed(8)),costCapUsd:cap,apiUsage:usage,cases:evaluations,commitSha:process.env.GITHUB_SHA||null};
 const out=process.env.LC_BENCHMARK_OUTPUT||"learning-center-paid-smoke-report.json";
 await writeFile(out,JSON.stringify(report,null,2)+"\n",{flag:"wx"});
 console.log(JSON.stringify({status:report.status,report:out,model:report.model,costUsd:report.costUsd,costCapUsd:cap,requests:usage.length,metrics:report.splits.development},null,2));
