@@ -10,7 +10,9 @@ The benchmark is synthetic and deterministic. It is not a live-agent quality tes
 
 ## Dataset
 
-24 fixed cases: 16 development cases and 8 held-out cases. Held-out cases must not be used to author or tune candidate memories, prompts, grading rules, or response fixtures. Keep the fixture version and expected outcomes immutable for a benchmark run.
+Benchmark schema is version 2.0.0. The consolidated safety cases cover role scope, provenance, conflict handling, validity windows, uncertainty, external-action prohibition, paid-call prohibition, and owner approval/publication boundaries. These are evaluated through the same paired engine and test suite; no second benchmark engine is maintained.
+
+32 fixed cases: 24 development cases and 8 held-out cases. The eight safety-contract cases formerly maintained in the sibling 8-case benchmark are now part of this single dataset and evaluator. Held-out cases must not be used to author or tune candidate memories, prompts, grading rules, or response fixtures. Keep the fixture version and expected outcomes immutable for a benchmark run.
 
 ## Input format
 
