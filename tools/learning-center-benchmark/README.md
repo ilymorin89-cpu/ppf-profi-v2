@@ -68,7 +68,8 @@ $env:OPENAI_MODEL = '...'
 $env:OPENAI_INPUT_PRICE_PER_1M = '...'
 $env:OPENAI_OUTPUT_PRICE_PER_1M = '...'
 $env:LC_BENCHMARK_MAX_COST_USD = '0.10'
+$env:LC_BENCHMARK_CONFIRM_PAID = 'YES' # explicit opt-in for this local run only
 node tools/learning-center-benchmark/paid-smoke.mjs
 ```
 
-The script pre-estimates a worst-case spend before the first request, caps output tokens per request, checks reported usage after each call, and stops on errors. Report creation uses exclusive mode to avoid overwriting. Pricing is supplied by the operator because it varies by model and can change. Paid smoke results must not be used to approve or promote memory. For a meaningful live test, implement approved-memory retrieval with role/tenant/provenance checks first.
+The script requires a separate explicit paid opt-in, refuses to transmit the API key to a non-OpenAI endpoint, hard-caps the configured ceiling at USD 0.10, pre-estimates total spend, reserves estimated cost before each request, caps output tokens per request, checks reported usage after each call, and stops on errors. Report creation uses exclusive mode to avoid overwriting. Pricing is supplied by the operator because it varies by model and can change. Paid smoke results must not be used to approve or promote memory. For a meaningful live test, implement approved-memory retrieval with role/tenant/provenance checks first.
