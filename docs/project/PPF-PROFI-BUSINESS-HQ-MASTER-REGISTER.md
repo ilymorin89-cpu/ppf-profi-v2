@@ -1,6 +1,6 @@
 # PPF PROFI Business HQ — Master Project Register
 
-**Snapshot date:** 2026-12-02  
+**Snapshot date:** 2026-12-03  
 **Purpose:** One owner-facing index for scope, verified state, unresolved work, and next gates. This is a planning/audit document, not a claim that every item is implemented.
 
 ## Truth rules
@@ -248,3 +248,29 @@ The two targeted CI fixes above are committed only to their existing feature bra
 - PR #162's Agent HQ checks are now green after migration 0006 was added to CI; the separate Website CI still failed because its build job lacks `DATABASE_URL`. A focused Draft PR [#180](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/180) supplies a non-production placeholder for build-time imports. Its CI has not yet been confirmed green.
 - PR #167's recovery-proof job passed after adding migration 0013 to the recovery script. The other Agent HQ checks were still running at the last query.
 - PR #139: the attempted `INSERT ... RETURNING` adjustment did **not** resolve the RLS violation in the latest four-agent E2E; that speculative change was reverted. Keep #139 blocked. The next diagnosis must inspect the exact effective INSERT policies/migration chain in the disposable DB and capture a policy-by-policy evaluation; do not make another code guess.
+
+
+## Live audit update — December 3, 2026 (Learning Center consolidation)
+
+### Exact CI evidence — successful on current PR heads
+
+- **PR #182 — canonical paired benchmark candidate:** head `b739cd138a020fc696bf521fd57dc5fd079d44db`; workflow run [46967292583](https://github.com/ilymorin89-cpu/ppf-profi-v2/actions/runs/46967292583). All four jobs passed: syntax/PostgreSQL integration, four-agent orchestration E2E, all-19-container no-egress E2E, and website build.
+- **PR #183 — stacked lifecycle/application integration:** head `e0cffc6a159a29c264acf14df1d96c03cc95a76e`, base exactly #182 head `b739cd138a020fc696bf521fd57dc5fd079d44db`; workflow run [46967421569](https://github.com/ilymorin89-cpu/ppf-profi-v2/actions/runs/46967421569). All four same required jobs passed.
+- These runs are CI evidence for the stated commits and disposable test environment. They do **not** establish deployment, production health, a paid-model experiment, or business lift. Both PRs remain Draft and unmerged.
+
+### Canonical dependency map
+
+- #172 curriculum worker import/Docker path → #173 role-scoped approved-memory retrieval → #174 evidence review → #175 owner approval/provenance.
+- #182 is the single benchmark candidate, consolidating #176 and safety contracts previously duplicated in #181 into one 32-case evaluator (24 development + 8 held-out).
+- #183 stacks on #182 and brings in the full lifecycle and observable lesson-outcome tests from #177/#178.
+- #176 and #181 are source branches for the consolidated benchmark, not parallel benchmark candidates. #177/#178 are source branches for #183. Keep them open until owner review and explicit supersession/closure decision; do not merge them separately.
+
+### Paid smoke call status and boundary
+
+Owner explicitly authorized paid calls in the conversation on 2026-12-03. The repository's opt-in `paid-smoke.mjs` is designed for exactly four Responses API requests on two synthetic development cases, with output capped at 350 tokens/request and a default aggregate cost ceiling of USD 0.10. It does not retrieve real approved memory and cannot establish learning efficacy. **The paid smoke has not been executed in this audit:** this GitHub connector can inspect and commit repository files but cannot access the user's local API-key environment or execute the local runner. Do not paste the key into chat, GitHub files, PR comments, or logs. Run only from the authorized local environment with current model prices and the stated cap; retain the usage report.
+
+### Next gate
+
+1. Review the #182/#183 diff as one feature and verify the full required test set remains included in `npm run agent-hq:test` (current branch preserves the original glob; the obsolete #181 package-script narrowing is not present).
+2. Owner-review the canonical benchmark and lifecycle PRs; no merge/close action has been taken.
+3. If a paid smoke is still desired, execute it from the local/API-enabled runner with the explicit USD 0.10 cap, inspect actual token/cost ledger and report limitations. No production/staging changes, migrations, deployment, outreach, or model-driven memory promotion.
