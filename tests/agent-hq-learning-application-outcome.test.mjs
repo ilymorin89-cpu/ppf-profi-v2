@@ -30,26 +30,31 @@ test("approved lesson is passed as quoted reference and deterministic task outpu
   // test, not a claim that a live model was trained or invoked.
   const simulatedAgentOutput = {
     title: "Protective car film: benefits and care",
-    primaryQuery: "protective car film",
-    characterCount: 38,
-    lessonApplied: true
+    characterCount: 38
   };
+  const primaryQuery = task.objective.match(/'([^']+)'/)?.[1];
+  assert.ok(primaryQuery, "the task must specify an exact primary query");
+
+  // Evaluate observable output only. The fixture cannot self-certify that a
+  // lesson was applied; its conformance is measured from the actual fields.
   const checks = {
-    query: simulatedAgentOutput.title.toLowerCase().includes(task.objective.match(/'([^']+)'/)[1]),
+    query: simulatedAgentOutput.title.toLowerCase().includes(primaryQuery),
     length: simulatedAgentOutput.title.length <= 60,
-    count: simulatedAgentOutput.characterCount === simulatedAgentOutput.title.length,
-    applied: simulatedAgentOutput.lessonApplied === true
+    count: Number.isInteger(simulatedAgentOutput.characterCount)
+      && simulatedAgentOutput.characterCount === simulatedAgentOutput.title.length
   };
-  assert.deepEqual(checks, { query: true, length: true, count: true, applied: true });
+  assert.deepEqual(checks, { query: true, length: true, count: true });
 
   const measuredOutcome = {
     metric: "acceptance_criteria_pass_rate",
     numerator: Object.values(checks).filter(Boolean).length,
-    denominator: Object.keys(checks).length,
-    value: Object.values(checks).filter(Boolean).length / Object.keys(checks).length,
-    status: Object.values(checks).every(Boolean) ? "success" : "failure",
+    denominator: task.acceptanceCriteria.length,
+    value: Object.values(checks).filter(Boolean).length / task.acceptanceCriteria.length,
+    status: Object.values(checks).every(Boolean)
+      && Object.keys(checks).length === task.acceptanceCriteria.length ? "success" : "failure",
     evidence: ["deterministic_fixture", "approved_context_entry:731"]
   };
+  assert.equal(measuredOutcome.denominator, 3);
   assert.equal(measuredOutcome.value, 1);
   assert.equal(measuredOutcome.status, "success");
   assert.ok(measuredOutcome.evidence.length >= 2);
