@@ -179,6 +179,14 @@ DROP POLICY IF EXISTS message_read_recipient ON public.agent_messages;
 CREATE POLICY message_read_recipient ON public.agent_messages FOR SELECT USING (
   session_user='agent_supervisor' OR to_role=COALESCE(public.agent_role_for_session(),'__denied__')
 );
+
+-- INSERT ... RETURNING also evaluates SELECT visibility. Allow a worker to read
+-- only the messages it authored; this is required for INSERT RETURNING id while
+-- preserving recipient-only reads for other workers.
+DROP POLICY IF EXISTS message_read_sender_own ON public.agent_messages;
+CREATE POLICY message_read_sender_own ON public.agent_messages FOR SELECT USING (
+  session_user='agent_supervisor' OR from_role=COALESCE(public.agent_role_for_session(),'__denied__')
+);
 DROP POLICY IF EXISTS message_insert_sender ON public.agent_messages;
 CREATE POLICY message_insert_sender ON public.agent_messages FOR INSERT WITH CHECK (
   session_user='agent_supervisor' OR (
