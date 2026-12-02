@@ -110,9 +110,15 @@ BEGIN
     RAISE EXCEPTION 'runtime SECURITY DEFINER helper owner or security mode is incorrect';
   END IF;
 
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
-    AND tablename='agent_messages' AND policyname='message_insert_runtime_owner'
-    AND roles @> ARRAY['agent_hq_runtime_fn_owner']::name[]) THEN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policy p
+    JOIN pg_class c ON c.oid=p.polrelid
+    JOIN pg_namespace n ON n.oid=c.relnamespace
+    JOIN pg_roles r ON r.oid=ANY(p.polroles)
+    WHERE n.nspname='public' AND c.relname='agent_messages'
+      AND p.polname='message_insert_runtime_owner'
+      AND r.rolname='agent_hq_runtime_fn_owner'
+  ) THEN
     RAISE EXCEPTION 'trusted runtime owner message INSERT policy is missing';
   END IF;
   IF has_function_privilege('agent_qa_security',
