@@ -26,6 +26,7 @@ on:
       - "drizzle/0012_agent_hq_message_write_capability.sql"
       - "drizzle/0013_agent_learning_center.sql"
       - "drizzle/0014_agent_learning_context_read.sql"
+      - "drizzle/0015_agent_knowledge_experience_provenance.sql"
       - "src/agent-hq/learning/**"
       - "tests/agent-hq-register-test-workers.sql"
       - "scripts/agent-hq-staging-register-workers.sql"
@@ -54,6 +55,7 @@ on:
       - "drizzle/0012_agent_hq_message_write_capability.sql"
       - "drizzle/0013_agent_learning_center.sql"
       - "drizzle/0014_agent_learning_context_read.sql"
+      - "drizzle/0015_agent_knowledge_experience_provenance.sql"
       - "src/agent-hq/learning/**"
       - "tests/agent-hq-register-test-workers.sql"
       - "scripts/agent-hq-staging-register-workers.sql"
@@ -147,6 +149,7 @@ jobs:
           psql "$AGENT_HQ_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f drizzle/0012_agent_hq_message_write_capability.sql
           psql "$AGENT_HQ_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f drizzle/0013_agent_learning_center.sql
           psql "$AGENT_HQ_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f drizzle/0014_agent_learning_context_read.sql
+          psql "$AGENT_HQ_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f drizzle/0015_agent_knowledge_experience_provenance.sql
       - name: Assert migration-only RLS and least-privilege boundary
         run: psql "$AGENT_HQ_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/agent-hq-role-isolation.sql
       - name: Apply disposable CI-only aggregate helper after migration assertions
@@ -177,6 +180,9 @@ jobs:
           node --check src/agent-hq/learning/learning-reviewer.mjs
           node --check scripts/agent-hq-learning-review.mjs
           node --check tests/agent-hq-learning-review.test.mjs
+          node --check src/agent-hq/learning/learning-owner-approval.mjs
+          node --check scripts/agent-hq-learning-owner-review.mjs
+          node --check tests/agent-hq-learning-owner-approval.test.mjs
           node --test tests/agent-hq-learning-review.test.mjs
           node --check tests/agent-hq-learning.test.mjs
       - name: Run PostgreSQL integration tests

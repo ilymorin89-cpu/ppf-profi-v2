@@ -7,11 +7,11 @@ const GENERIC_LESSONS = new Set([
   "no lesson recorded"
 ]);
 
-function asObject(value) {
+function parseEvidence(value) {
   if (typeof value === "string") {
-    try { return JSON.parse(value); } catch { return null; }
+    try { value = JSON.parse(value); } catch { return []; }
   }
-  return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  return Array.isArray(value) ? value : [];
 }
 
 function safeText(value, max = 1200) {
@@ -38,8 +38,7 @@ export function reviewExperienceForProposal(record) {
   const lesson = safeText(record.lesson, 1600);
   const outcome = String(record.outcome_status || record.outcomeStatus || "unknown");
   const confidence = Number(record.confidence ?? 0);
-  const evidence = asObject(record.evidence) || record.evidence;
-  const items = Array.isArray(evidence) ? evidence : [];
+  const items = parseEvidence(record.evidence);
 
   if (String(record.review_status || "candidate") !== "candidate") {
     findings.push("record_not_in_candidate_state");

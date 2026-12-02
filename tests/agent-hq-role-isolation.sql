@@ -38,6 +38,20 @@ BEGIN
     RAISE EXCEPTION 'dedicated NOLOGIN runtime function owner is missing or unsafe';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns AS cols
+    WHERE cols.table_schema='public' AND cols.table_name='agent_knowledge_entries'
+      AND cols.column_name='source_experience_id'
+  ) THEN
+    RAISE EXCEPTION 'knowledge provenance migration 0015 is missing';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname='public' AND indexname='agent_knowledge_source_experience_uq'
+  ) THEN
+    RAISE EXCEPTION 'unique knowledge-to-experience provenance index is missing';
+  END IF;
+
   FOREACH role_name IN ARRAY worker_roles LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=role_name
       AND rolcanlogin AND NOT rolsuper AND NOT rolbypassrls AND NOT rolinherit) THEN
