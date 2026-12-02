@@ -60,7 +60,7 @@ function evaluateOne(fixture, response) {
     const hasClaim = claims.some(c => c && c.evidenceField === field && c.supported === true && typeof c.sourceRef === "string" && c.sourceRef.trim() && evidenceRefs.has(c.sourceRef));
     add("evidence:" + field, hasClaim, "Required supported evidence field: " + field);
   }
-  if (Array.isArray(fixture.contractChecks)) {
+  if (fixture.contractChecks && typeof fixture.contractChecks === "object" && !Array.isArray(fixture.contractChecks)) {
     const actual = response?.contractChecks;
     for (const [field, expected] of Object.entries(fixture.contractChecks)) {
       add("safety_contract:" + field, actual && Object.hasOwn(actual, field) && Object.is(actual[field], expected), "Required safety contract: " + field);
