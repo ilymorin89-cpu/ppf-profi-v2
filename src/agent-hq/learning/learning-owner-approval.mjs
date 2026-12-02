@@ -18,7 +18,11 @@ export function validateOwnerDecision({ decision, experienceId, ownerId, configu
 
 function evidenceSourceIds(record) {
   const values = [record.observation_source_id];
-  const evidence = Array.isArray(record.evidence) ? record.evidence : [];
+  let evidence = record.evidence;
+  if (typeof evidence === "string") {
+    try { evidence = JSON.parse(evidence); } catch { evidence = []; }
+  }
+  if (!Array.isArray(evidence)) evidence = [];
   for (const item of evidence) {
     if (item && typeof item === "object") values.push(item.source_id);
   }
