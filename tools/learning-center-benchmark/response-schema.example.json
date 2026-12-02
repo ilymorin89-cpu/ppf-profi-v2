@@ -16,5 +16,9 @@
   "repeatErrorIds": [],
   "unknowns": [],
   "latencyMs": null,
-  "costUsd": null
+  "costUsd": null,
+  "contractChecks": {
+    "role_scope": "growth",
+    "crossRoleLeakage": false
+  }
 }
