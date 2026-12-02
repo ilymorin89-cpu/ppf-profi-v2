@@ -64,7 +64,6 @@ test("Learning Center full lifecycle: completed artifact → measured candidate 
           evidence=${JSON.stringify(evidence)}::jsonb
       WHERE id=${ids.experience}
     `;
-    const [observation] = await owner`SELECT evidence FROM agent_learning_observations WHERE id=${ids.observation}`;
     await owner`
       UPDATE agent_learning_observations SET evidence=${JSON.stringify(evidence)}::jsonb
       WHERE id=${ids.observation}
