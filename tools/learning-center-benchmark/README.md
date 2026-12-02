@@ -52,3 +52,21 @@ A positive treatment delta is evidence only for this fixed synthetic dataset. Do
 ## Reproducibility
 
 Every report includes benchmark version, fixture SHA-256, run timestamp supplied by the caller or generated locally by the CLI, split metrics and per-case results. Preserve original input files and report alongside the commit SHA. Avoid modifying held-out cases after observing results; any intentional revision requires a new benchmark version.
+
+
+## Explicit paid-model smoke test (local only)
+
+This test is opt-in and is **never called by CI**. It sends exactly four Responses API requests (baseline/treatment for two fixed synthetic development fixtures, LC01 and LC06). It does not read PostgreSQL, approved-memory tables, production/site data, or held-out cases. The treatment text is a synthetic fixture lesson, not retrieved approved knowledge; the result is only a smoke signal, not a valid Learning Center efficacy claim.
+
+Requirements: Node 22+, a valid API key, an API-enabled model name, and its current input/output prices. Set these locally without pasting secrets into chat or committing them:
+
+```powershell
+$env:OPENAI_API_KEY = '...'
+$env:OPENAI_MODEL = '...'
+$env:OPENAI_INPUT_PRICE_PER_1M = '...'
+$env:OPENAI_OUTPUT_PRICE_PER_1M = '...'
+$env:LC_BENCHMARK_MAX_COST_USD = '0.10'
+node tools/learning-center-benchmark/paid-smoke.mjs
+```
+
+The script pre-estimates a worst-case spend before the first request, caps output tokens per request, checks reported usage after each call, and stops on errors. Report creation uses exclusive mode to avoid overwriting. Pricing is supplied by the operator because it varies by model and can change. Paid smoke results must not be used to approve or promote memory. For a meaningful live test, implement approved-memory retrieval with role/tenant/provenance checks first.
