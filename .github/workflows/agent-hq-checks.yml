@@ -189,6 +189,7 @@ jobs:
           node --check tests/agent-hq-learning.test.mjs
           node --check tools/learning-center-benchmark/engine.mjs
           node --check tools/learning-center-benchmark/cli.mjs
+          node --check tools/learning-center-benchmark/paid-smoke.mjs
           node --test tools/learning-center-benchmark/engine.test.mjs
       - name: Run PostgreSQL integration tests
         run: npm run agent-hq:test
