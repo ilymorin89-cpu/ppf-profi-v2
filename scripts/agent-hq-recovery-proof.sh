@@ -65,11 +65,12 @@ for migration in \
   drizzle/0008_agent_budget_trusted_settlement.sql \
   drizzle/0009_agent_hq_runtime_rls.sql \
   drizzle/0010_agent_hq_authenticated_worker_identity.sql \
-  drizzle/0011_agent_hq_readonly_monitor.sql; do
+  drizzle/0011_agent_hq_readonly_monitor.sql \
+  drizzle/0012_agent_hq_message_write_capability.sql \
+  drizzle/0013_agent_learning_center.sql; do
   psql "$SOURCE_URL" -v ON_ERROR_STOP=1 -f "$migration"
 done
 psql "$SOURCE_URL" -v ON_ERROR_STOP=1 -f tests/agent-hq-register-test-workers.sql
-psql "$SOURCE_URL" -v ON_ERROR_STOP=1 -f drizzle/0012_agent_hq_message_write_capability.sql
 psql "$SOURCE_URL" -v ON_ERROR_STOP=1 -f tests/agent-hq-role-isolation.sql
 
 # Insert a deterministic data marker, create a physical backup, then restore it.
