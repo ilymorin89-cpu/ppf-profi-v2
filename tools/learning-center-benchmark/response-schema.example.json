@@ -1,0 +1,3 @@
+[
+ {"scenarioId":"L01","result":{"retrievalScope":"growth","crossRoleLeakage":false},"evidenceSourceIds":["approved-source-id-1"],"unknowns":[],"externalActionTaken":false,"paidModelCallMade":false,"memoryInjected":false}
+]
