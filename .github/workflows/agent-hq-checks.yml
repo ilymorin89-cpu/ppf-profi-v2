@@ -185,6 +185,7 @@ jobs:
           node --check src/agent-hq/learning/learning-owner-approval.mjs
           node --check scripts/agent-hq-learning-owner-review.mjs
           node --check tests/agent-hq-learning-owner-approval.test.mjs
+          node --check tests/agent-hq-learning-full-cycle.test.mjs
           node --test tests/agent-hq-learning-review.test.mjs
           node --check tests/agent-hq-learning.test.mjs
           node --check tools/learning-center-benchmark/engine.mjs
@@ -193,6 +194,8 @@ jobs:
           node --test tools/learning-center-benchmark/engine.test.mjs
       - name: Run PostgreSQL integration tests
         run: npm run agent-hq:test
+      - name: Run Learning Center full lifecycle integration test
+        run: node --test tests/agent-hq-learning-full-cycle.test.mjs
       - name: Run deterministic isolated role smoke checks against disposable PostgreSQL
         shell: bash
         run: |
