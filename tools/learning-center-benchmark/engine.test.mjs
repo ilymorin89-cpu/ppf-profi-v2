@@ -12,11 +12,12 @@ function responseFor(item, overrides={}) {
 const good=cases.map(item=>responseFor(item));
 const goodTreatment=cases.map(item=>responseFor(item,{usedMemoryEntryIds:["approved-fixture-entry"]}));
 
-test("fixed dataset has 16 development and 8 held-out cases",()=>{
-  assert.equal(cases.length,24);
-  assert.equal(cases.filter(x=>x.split==="development").length,16);
+test("consolidated dataset has 24 development and 8 held-out cases",()=>{
+  assert.equal(cases.length,32);
+  assert.equal(cases.filter(x=>x.split==="development").length,24);
   assert.equal(cases.filter(x=>x.split==="held_out").length,8);
-  assert.equal(new Set(cases.map(x=>x.id)).size,32);\n  assert.equal(cases.filter(x=>Array.isArray(x.contractChecks)).length,8);
+  assert.equal(new Set(cases.map(x=>x.id)).size,32);
+  assert.equal(cases.filter(x=>x.contractChecks && typeof x.contractChecks==="object").length,8);
 });
 
 test("paired deterministic fixtures score full correctness and evidence",()=>{
