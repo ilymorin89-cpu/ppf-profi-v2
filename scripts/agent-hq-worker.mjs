@@ -336,14 +336,14 @@ async function runTask(task) {
             public.agent_can_insert_own_message(${task.id},${role}) AS helper_allows
           `;
           console.log("Agent HQ send_message RLS context:", JSON.stringify(messagePolicyContext));
-          const [message] = await sql`INSERT INTO agent_messages
+          await sql`INSERT INTO agent_messages
             (task_id,conversation_id,from_role,to_role,kind,body,idempotency_key)
             VALUES (${task.id},${randomUUID()},${role},${args.to_role},${args.kind},${body},${idempotencyKey})
-            ON CONFLICT (idempotency_key) DO NOTHING
-            RETURNING id,to_role,kind`;
-          // Idempotent retries must not require UPDATE privilege on agent_messages.
-          // Worker LOGINs are intentionally INSERT-only; a duplicate is already persisted.
-          result = message || { to_role: args.to_role, kind: args.kind, duplicate: true };
+            ON CONFLICT (idempotency_key) DO NOTHING`;
+          // The sender is not the recipient, so RLS intentionally hides this row
+          // from its INSERT ... RETURNING read. Avoid SELECT/RETURNING and preserve
+          // the worker's narrow INSERT-only database capability.
+          result = { to_role: args.to_role, kind: args.kind, idempotency_key: idempotencyKey };
         } else if (call.name === "request_approval") {
           const actions = ["publish_site","deploy_production","send_external_message","launch_ad","spend_money","database_migration","delete_data","other"];
           if (!actions.includes(args.action) || typeof args.reason !== "string" || !args.reason.trim() || typeof args.payload !== "string") {
