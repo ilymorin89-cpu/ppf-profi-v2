@@ -336,19 +336,12 @@ async function runTask(task) {
             public.agent_can_insert_own_message(${task.id},${role}) AS helper_allows
           `;
           console.log("Agent HQ send_message RLS context:", JSON.stringify(messagePolicyContext));
-          const inserted = await sql`INSERT INTO agent_messages
-            (task_id,conversation_id,from_role,to_role,kind,body,idempotency_key)
-            VALUES (${task.id},${randomUUID()},${role},${args.to_role},${args.kind},${body},${idempotencyKey})
-            ON CONFLICT (idempotency_key) DO NOTHING`;
-          // Avoid INSERT ... RETURNING: PostgreSQL applies SELECT RLS to returned
-          // rows, which would expose outbound messages to their sender. currval is
-          // connection-local and granted without allowing reads of message bodies.
-          if (inserted.count > 0) {
-            const [created] = await sql`SELECT currval('agent_messages_id_seq') AS id`;
-            result = { id: created.id, to_role: args.to_role, kind: args.kind };
-          } else {
-            result = { to_role: args.to_role, kind: args.kind, duplicate: true };
-          }
+          const [message] = await sql`SELECT * FROM public.agent_send_message(
+            ${task.id},${randomUUID()},${role},${args.to_role},${args.kind},${body},${idempotencyKey}
+          )`;
+          result = message
+            ? { id: message.message_id, to_role: args.to_role, kind: args.kind, duplicate: message.duplicate }
+            : { to_role: args.to_role, kind: args.kind, duplicate: true };
         } else if (call.name === "request_approval") {
           const actions = ["publish_site","deploy_production","send_external_message","launch_ad","spend_money","database_migration","delete_data","other"];
           if (!actions.includes(args.action) || typeof args.reason !== "string" || !args.reason.trim() || typeof args.payload !== "string") {
