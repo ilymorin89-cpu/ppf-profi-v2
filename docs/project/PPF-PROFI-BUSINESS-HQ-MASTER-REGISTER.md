@@ -187,3 +187,10 @@ Read-only comparison against current `main` was run using the PR head commit SHA
 - GitHub compare reports commit counts and changed-file summaries; it does not prove which individual change is already semantically implemented, nor guarantee conflict-free merge.
 - No code branches were modified, PRs merged/closed, CI rerun, database touched, deployment performed, agent enabled, external outreach sent, or paid model call made in this audit.
 - Next gate: inspect current main files and each candidate's patch for security-critical migrations/RLS and test scripts; run tests on an isolated local or disposable CI environment before proposing any merge.
+
+
+## Follow-up correction — 2026-12-02
+
+- Updated the Draft #178 lesson-application test on its existing feature branch (commit `a829569b9680df3c36ea6b75c4539edd83e0cac6`). The prior fixture self-certified `lessonApplied: true`; the revised test derives lesson conformance from observable title/query/character-count fields and makes the measured denominator explicit.
+- GitHub file read-back confirms the patch is present. The commit-check endpoint currently reports zero check runs, so **the patch is not yet CI-verified**. It remains Draft and unmerged; no live model call or production change occurred.
+- Next remediation gate: execute the exact Node test plus relevant Learning Center and Agent HQ suites in an isolated checkout; then inspect #172–177 for concrete code defects and test gaps before any merge decision.
