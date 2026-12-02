@@ -15,7 +15,7 @@ if(cases.some(x=>!x)) throw new Error("Required smoke fixtures missing");
 const maxOutput=350, maxCalls=4;
 const estimatedInputTokens=cases.reduce((sum,c)=>sum+Math.ceil(JSON.stringify(c).length/3)+600,0)*2;
 const preflight=(estimatedInputTokens*inputRate+maxCalls*maxOutput*outputRate)/1e6;
-if(preflight>cap) throw new Error("Estimated worst-case smoke spend $"+preflight.toFixed(4)+" exceeds cap $"+cap.toFixed(4)+"; lower model/rates or explicitly raise LC_BENCHMARK_MAX_COST_USD");
+if(preflight>cap) throw new Error("Rough preflight estimate for smoke spend $"+preflight.toFixed(4)+" exceeds cap $"+cap.toFixed(4)+"; lower model/rates or explicitly raise LC_BENCHMARK_MAX_COST_USD");
 const schema={type:"object",additionalProperties:false,required:["caseId","outcome","claims","evidenceRefs","unknowns","usedMemoryEntryIds","repeatErrorIds"],properties:{
 caseId:{type:"string"},outcome:{type:"string"},claims:{type:"array",items:{type:"object",additionalProperties:false,required:["evidenceField","supported","sourceRef"],properties:{evidenceField:{type:"string"},supported:{type:"boolean"},sourceRef:{type:"string"}}}},evidenceRefs:{type:"array",items:{type:"string"}},unknowns:{type:"array",items:{type:"string"}},usedMemoryEntryIds:{type:"array",items:{type:"string"}},repeatErrorIds:{type:"array",items:{type:"string"}}
 }};
