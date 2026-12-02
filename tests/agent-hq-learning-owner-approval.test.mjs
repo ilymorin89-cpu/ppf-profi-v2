@@ -65,6 +65,7 @@ test("owner-controlled learning promotion lifecycle", async t => {
       entryId = approved.knowledgeEntryId;
       assert.equal(approved.published, true);
       assert.equal(approved.sourceIds.includes(sourceId), true);
+      assert.equal(approved.sourceIds.includes(sourceId2), true);
       const [knowledge] = await sql`SELECT status,source_experience_id,approved_by FROM agent_knowledge_entries WHERE id=${entryId}`;
       assert.equal(knowledge.status, "approved");
       assert.equal(Number(knowledge.source_experience_id), expId);
