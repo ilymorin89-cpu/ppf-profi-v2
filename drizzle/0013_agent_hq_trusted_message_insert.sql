@@ -1,7 +1,6 @@
 -- Trusted insert path: keep recipient-only SELECT RLS while allowing a worker
 -- to send a message without INSERT ... RETURNING exposing the row to its sender.
-GRANT INSERT (task_id,conversation_id,from_role,to_role,kind,body,evidence,in_reply_to,idempotency_key)
-  ON public.agent_messages TO agent_hq_runtime_fn_owner;
+GRANT INSERT ON public.agent_messages TO agent_hq_runtime_fn_owner;
 GRANT USAGE,SELECT ON SEQUENCE public.agent_messages_id_seq TO agent_hq_runtime_fn_owner;
 
 DROP POLICY IF EXISTS message_insert_runtime_owner ON public.agent_messages;
