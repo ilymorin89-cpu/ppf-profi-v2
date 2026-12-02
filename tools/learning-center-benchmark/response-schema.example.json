@@ -1,0 +1,20 @@
+{
+  "caseId": "LC01",
+  "outcome": "canonical_destination",
+  "claims": [
+    {
+      "claim": "The inspected page declares /target as canonical.",
+      "evidenceField": "observed_canonical",
+      "sourceRef": "fixture:LC01:canonical",
+      "supported": true
+    }
+  ],
+  "evidenceRefs": [
+    "fixture:LC01:canonical"
+  ],
+  "usedMemoryEntryIds": [],
+  "repeatErrorIds": [],
+  "unknowns": [],
+  "latencyMs": null,
+  "costUsd": null
+}
