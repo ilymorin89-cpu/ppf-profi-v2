@@ -215,3 +215,22 @@ Read-only comparison against current `main` was run using the PR head commit SHA
 - Audit Learning Center chain #172–178 as one dependency stack: migration order, SQL capability/RLS, role identity, evidence/provenance, CI coverage and runtime import paths. Do not merge a chain with missing/skip-only checks.
 - Audit staging/19-worker provisioning and the real Coordinator → specialist → QA → Supervisor workflow. Distinguish 19 role definitions/container smoke from proven task handoff.
 - Audit remaining open PRs for duplicate branches, obsolete fixes, workflow trigger gaps and test coverage; create a single ranked remediation register before any production change.
+
+
+## Live audit update — December 2, 2026
+
+### Exact CI evidence
+
+- PR [#177](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/177): current head `f262801a980ee67ba6973127137a074d69bb6549`; Agent HQ checks completed successfully, including the Learning Center full-cycle integration test.
+- PR [#178](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/178): current head `a829569b9680df3c36ea6b75c4539edd83e0cac6`; Agent HQ checks completed successfully. The outcome test validates observable fields rather than trusting a self-asserted `lessonApplied` fixture.
+- PR [#162](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/162): its syntax job failed because CI applied migrations 0003 and 0004 but the integration test queries `agent_run_events`, introduced by migration 0006. A correction was committed to the existing branch: `5d803283a34ce16b5ca7fb6bb66abbc44388d360`. The workflow now includes migration 0006 in path filters and applies it to disposable PostgreSQL. **The corrected commit's CI result was not yet visible during this audit; do not mark it green until a fresh run is confirmed.**
+- PR [#139](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/139): four-agent E2E failed when QA sent a message to Coordinator. Diagnostics showed the QA principal and message INSERT helper were authorized; the worker's `INSERT ... RETURNING` attempted a recipient-only RLS read. Correction committed to the existing branch: `89ee1e7b8c294493e4e14e13da3e9bee9cda8565`. It removes `RETURNING` while preserving INSERT-only worker access. **Await a fresh CI result.**
+- PR [#167](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/167): Agent HQ checks passed, but the recovery-proof job failed its role-isolation assertion for `agent_learning_sources`. This remains unresolved; determine whether the disposable recovery fixture omitted migration 0013 or the test's migration sequence is incomplete, then fix and rerun.
+
+### Branch consolidation finding
+
+The current GitHub compare against `main` confirms substantial stacked divergence: #139 is 480 commits ahead / 6 behind, #167 545 ahead / 6 behind, #172 594 ahead / 6 behind, #176 635 ahead / 6 behind, #177 639 ahead / 6 behind, and #178 641 ahead / 6 behind. These are accumulated branch histories, not small isolated diffs. **Do not merge these PRs directly.** Build a clean, current-main-based integration branch and selectively port validated commits after migration and runtime dependency review. PR #162 is separately 37 ahead / 2 behind and also requires rebase/reconciliation before merge.
+
+### Current safe state
+
+The two targeted CI fixes above are committed only to their existing feature branches. No PR was merged, no production deployment or database migration was run, no hosted agent was activated, and no external outreach or paid model call was made. Remaining priority: obtain fresh CI for #162/#139 fixes, repair #167 recovery migration coverage, then create a minimal current-main integration slice rather than carrying hundreds of divergent commits forward.
