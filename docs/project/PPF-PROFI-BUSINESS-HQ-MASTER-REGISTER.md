@@ -234,3 +234,10 @@ The current GitHub compare against `main` confirms substantial stacked divergenc
 ### Current safe state
 
 The two targeted CI fixes above are committed only to their existing feature branches. No PR was merged, no production deployment or database migration was run, no hosted agent was activated, and no external outreach or paid model call was made. Remaining priority: obtain fresh CI for #162/#139 fixes, repair #167 recovery migration coverage, then create a minimal current-main integration slice rather than carrying hundreds of divergent commits forward.
+
+
+### Follow-up fixes in progress (same audit window)
+
+- PR #139: committed `89ee1e7b8c294493e4e14e13da3e9bee9cda8565` to avoid `INSERT ... RETURNING` on recipient-hidden messages; this preserves the worker's INSERT-only RLS design. CI is running/awaiting result.
+- PR #167: recovery proof was missing migration 0013 from its explicit migration loop and workflow path filter. Added migration 0013 to the recovery-proof chain and its trigger in commits `6dd4d7e8bbd3e00d4109919b8270ac1a1a24d0a8` and `699e8844c939a29bc77c8259a6742d108a1a1e44`. CI is running/awaiting result.
+- PR #162: migration 0006 CI fix commit `5d803283a34ce16b5ca7fb6bb66abbc44388d360`; CI is running/awaiting result.
