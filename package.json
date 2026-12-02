@@ -24,7 +24,9 @@
     "agent-hq:roles:test": "node --test tests/agent-hq-roles.test.mjs",
     "agent-hq:policy:test": "node --test tests/agent-hq-file-policy.test.mjs",
     "agent-hq:learning": "node scripts/agent-hq-learning.mjs",
-    "agent-hq:learning:test": "node --test tests/agent-hq-learning.test.mjs"
+    "agent-hq:learning:test": "node --test tests/agent-hq-learning.test.mjs",
+    "agent-hq:learning:local": "node scripts/agent-hq-learning-local.mjs",
+    "agent-hq:learning:local:test": "node --test tests/agent-hq-learning-local.test.mjs"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.2",

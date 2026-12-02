@@ -122,3 +122,11 @@ Not yet implemented: knowledge retrieval in worker prompts, source crawling/inge
 - Automated skill drafting/promotion.
 - Model-based evaluator and any paid model use.
 - Production rollout and user-facing Learning Center dashboard.
+
+
+## Domain playbook: B2B contact research and technical tools
+
+The shared operating playbook for local and external agents is:
+`docs/agent-hq/B2B-CONTACT-RESEARCH-AND-KALI-SHODAN-POLICY.md`.
+
+It defines the public-source hierarchy for finding named dealer/service/aftersales decision-makers, evidence and verification states, owner-supplied seed leads, outreach quality controls, and mandatory tool-selection rules for Kali Linux and Shodan. The playbook is candidate knowledge until QA/Supervisor review; it does not automatically change live prompts. Kali/Shodan use is mandatory when technically relevant and authorized, not a requirement to scan unrelated third-party networks during sales research.
