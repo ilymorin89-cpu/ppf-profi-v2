@@ -180,16 +180,9 @@ CREATE POLICY message_read_recipient ON public.agent_messages FOR SELECT USING (
   session_user='agent_supervisor' OR to_role=COALESCE(public.agent_role_for_session(),'__denied__')
 );
 
--- A worker may see a message only when it is the authenticated recipient.
--- Sender-wide visibility would disclose outbound message bodies to the sender
--- and weaken role isolation. Generated IDs must use a trusted insert path.
+-- SELECT access remains recipient-only. Message inserts must not use RETURNING,
+-- which would require widening SELECT visibility to the sender.
 DROP POLICY IF EXISTS message_read_sender_own ON public.agent_messages;
-CREATE POLICY message_read_sender_own ON public.agent_messages FOR SELECT USING (
-  session_user='agent_supervisor' OR (
-    from_role=COALESCE(public.agent_role_for_session(),'__denied__')
-    AND to_role=COALESCE(public.agent_role_for_session(),'__denied__')
-  )
-);
 DROP POLICY IF EXISTS message_insert_sender ON public.agent_messages;
 CREATE POLICY message_insert_sender ON public.agent_messages FOR INSERT WITH CHECK (
   session_user='agent_supervisor' OR (
