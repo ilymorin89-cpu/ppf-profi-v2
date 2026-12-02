@@ -112,7 +112,7 @@ BEGIN
 
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
     AND tablename='agent_messages' AND policyname='message_insert_runtime_owner'
-    AND roles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='agent_hq_runtime_fn_owner')]) THEN
+    AND roles @> ARRAY['agent_hq_runtime_fn_owner']::name[]) THEN
     RAISE EXCEPTION 'trusted runtime owner message INSERT policy is missing';
   END IF;
   IF has_function_privilege('agent_qa_security',
