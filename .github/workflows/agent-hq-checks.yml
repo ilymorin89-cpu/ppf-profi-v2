@@ -32,6 +32,7 @@ on:
       - "scripts/agent-hq-staging-register-workers.sql"
       - "tests/agent-hq-provision-test-roles.sql"
       - "docs/agent-hq/**"
+      - "tools/learning-center-benchmark/**"
       - "deploy/systemd/**"
       - "package.json"
       - "package-lock.json"
@@ -125,6 +126,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Run offline Learning Center paired benchmark contract tests
+        run: node --test tools/learning-center-benchmark/engine.test.mjs
       - name: Reject high and critical production dependency advisories
         run: npm audit --omit=dev --audit-level=high
       - name: Report development dependency advisories
