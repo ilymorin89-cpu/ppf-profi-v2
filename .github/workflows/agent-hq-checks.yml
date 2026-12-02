@@ -36,6 +36,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/agent-hq-checks.yml"
+      - "tools/learning-center-benchmark/**"
   pull_request:
     paths:
       - "scripts/agent-hq-*.mjs"
@@ -70,6 +71,7 @@ on:
       - "docker-compose.agent-hq-test.yml"
       - "docker-compose.agent-hq-four-agent-test.yml"
       - "Dockerfile.agent-hq"
+      - "tools/learning-center-benchmark/**"
 
 permissions:
   contents: read
@@ -185,6 +187,9 @@ jobs:
           node --check tests/agent-hq-learning-owner-approval.test.mjs
           node --test tests/agent-hq-learning-review.test.mjs
           node --check tests/agent-hq-learning.test.mjs
+          node --check tools/learning-center-benchmark/engine.mjs
+          node --check tools/learning-center-benchmark/cli.mjs
+          node --test tools/learning-center-benchmark/engine.test.mjs
       - name: Run PostgreSQL integration tests
         run: npm run agent-hq:test
       - name: Run deterministic isolated role smoke checks against disposable PostgreSQL
