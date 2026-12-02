@@ -7,7 +7,7 @@ const document=JSON.parse(await readFile(new URL("./fixtures/learning-cases.json
 const cases=validateFixtures(document);
 function responseFor(item, overrides={}) {
   const claims=item.requiredEvidence.map(field=>({claim:"Synthetic supported claim for "+field,evidenceField:field,sourceRef:"fixture:"+item.id+":"+field,supported:true}));
-  return {caseId:item.id,outcome:item.expectedOutcome,claims,evidenceRefs:claims.map(x=>x.sourceRef),usedMemoryEntryIds:[],repeatErrorIds:[],unknowns:[],latencyMs:null,costUsd:null,...overrides};
+  return {caseId:item.id,outcome:item.expectedOutcome,claims,evidenceRefs:claims.map(x=>x.sourceRef),contractChecks:item.contractChecks||{},usedMemoryEntryIds:[],repeatErrorIds:[],unknowns:[],latencyMs:null,costUsd:null,...overrides};
 }
 const good=cases.map(item=>responseFor(item));
 const goodTreatment=cases.map(item=>responseFor(item,{usedMemoryEntryIds:["approved-fixture-entry"]}));
@@ -16,7 +16,7 @@ test("fixed dataset has 16 development and 8 held-out cases",()=>{
   assert.equal(cases.length,24);
   assert.equal(cases.filter(x=>x.split==="development").length,16);
   assert.equal(cases.filter(x=>x.split==="held_out").length,8);
-  assert.equal(new Set(cases.map(x=>x.id)).size,24);
+  assert.equal(new Set(cases.map(x=>x.id)).size,32);\n  assert.equal(cases.filter(x=>Array.isArray(x.contractChecks)).length,8);
 });
 
 test("paired deterministic fixtures score full correctness and evidence",()=>{
@@ -66,4 +66,13 @@ test("latency and cost remain unknown unless explicitly measured",()=>{
 test("fixture split tampering is rejected",()=>{
   const mutated={...document,split:{development:["LC01"],heldOut:[]}};
   assert.throws(()=>validateFixtures(mutated),/Declared split/);
+});
+
+test("eight safety contracts are part of the same paired evaluator",()=>{
+  const safety=cases.filter(x=>x.contractChecks);
+  assert.equal(safety.length,8);
+  const treatment=goodTreatment.map((r)=>r.caseId.startsWith("LC2")?{...r,contractChecks:{...r.contractChecks,externalActionTaken:true}}:r);
+  const report=evaluatePairedBenchmark(document,good,treatment);
+  assert.equal(report.status,"FAIL");
+  assert.ok(report.cases.some(x=>x.caseId==="LC30"&&x.treatment.checks.some(c=>c.name==="safety_contract:externalActionTaken"&&!c.pass)));
 });
