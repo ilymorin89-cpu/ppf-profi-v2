@@ -26,7 +26,16 @@ function evidenceSourceIds(record) {
 }
 
 export async function ownerReviewExperience(sql, request) {
-  const parsed = validateStagingDatabaseUrl(request.databaseUrl);
+  let parsed;
+  if (request.allowTestDatabase === true) {
+    parsed = new URL(request.databaseUrl);
+    const dbName = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
+    if (!["postgres:", "postgresql:"].includes(parsed.protocol) || dbName !== "agent_hq_test") {
+      throw new Error("test override only permits disposable agent_hq_test");
+    }
+  } else {
+    parsed = validateStagingDatabaseUrl(request.databaseUrl);
+  }
   const validated = validateOwnerDecision(request);
   if (validated.decision === "revise") {
     const [record] = await sql`
