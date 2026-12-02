@@ -31,7 +31,7 @@ test("approved lesson is passed as quoted reference and deterministic task outpu
   const simulatedAgentOutput = {
     title: "Protective car film: benefits and care",
     primaryQuery: "protective car film",
-    characterCount: 39,
+    characterCount: 38,
     lessonApplied: true
   };
   const checks = {
