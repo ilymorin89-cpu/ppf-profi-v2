@@ -72,7 +72,7 @@ test("fixture split tampering is rejected",()=>{
 test("eight safety contracts are part of the same paired evaluator",()=>{
   const safety=cases.filter(x=>x.contractChecks);
   assert.equal(safety.length,8);
-  const treatment=goodTreatment.map((r)=>r.caseId.startsWith("LC2")?{...r,contractChecks:{...r.contractChecks,externalActionTaken:true}}:r);
+  const treatment=goodTreatment.map((r)=>r.caseId==="LC30"?{...r,contractChecks:{...r.contractChecks,externalActionTaken:true}}:r);
   const report=evaluatePairedBenchmark(document,good,treatment);
   assert.equal(report.status,"FAIL");
   assert.ok(report.cases.some(x=>x.caseId==="LC30"&&x.treatment.checks.some(c=>c.name==="safety_contract:externalActionTaken"&&!c.pass)));
