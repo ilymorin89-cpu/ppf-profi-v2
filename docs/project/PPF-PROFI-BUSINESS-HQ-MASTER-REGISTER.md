@@ -274,3 +274,11 @@ Owner explicitly authorized paid calls in the conversation on 2026-12-03. The re
 1. Review the #182/#183 diff as one feature and verify the full required test set remains included in `npm run agent-hq:test` (current branch preserves the original glob; the obsolete #181 package-script narrowing is not present).
 2. Owner-review the canonical benchmark and lifecycle PRs; no merge/close action has been taken.
 3. If a paid smoke is still desired, execute it from the local/API-enabled runner with the explicit USD 0.10 cap, inspect actual token/cost ledger and report limitations. No production/staging changes, migrations, deployment, outreach, or model-driven memory promotion.
+
+
+## Paid smoke safety hardening — December 3, 2026
+
+- Updated the opt-in local runner on the canonical benchmark branch: commit `38b72319d3138f328bb601ff5582293dc6b4d2e6`; README commit `c2edada90fe5128e7f07dc81da87d3d224d24eca`. The same files were synchronized into the stacked lifecycle branch through commits `47ed23b9f6aff194deb8ed016f18e4f345a20e6a` and `e7ee45e161821888d4ae185ea1a3fe3d451256cf`.
+- Runner now requires `LC_BENCHMARK_CONFIRM_PAID=YES`, rejects non-OpenAI `OPENAI_BASE_URL` before sending the key, refuses a configured cap above USD 0.10, and reserves a conservative estimated cost before each request. This reduces risk; it is not a mathematically absolute billing guarantee because actual provider usage is reported after each request.
+- Fresh CI is running on exact updated heads: #182 `c2edada90fe5128e7f07dc81da87d3d224d24eca` (run [46982131388](https://github.com/ilymorin89-cpu/ppf-profi-v2/actions/runs/46982131388)); #183 `e7ee45e161821888d4ae185ea1a3fe3d451256cf` (run [46982297872](https://github.com/ilymorin89-cpu/ppf-profi-v2/actions/runs/46982297872)). At this snapshot, four-agent E2E and website-build had passed on #182; syntax and 19-container E2E remained in progress. #183's four checks were in progress.
+- **Paid API smoke status: not executed.** This session cannot access the user's local environment/API key or run the local Node process. No API charge was made by this session. Keep the key local; no key copied to GitHub or chat.
