@@ -80,8 +80,12 @@ BEGIN
   END LOOP;
 
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
+    AND tablename='agent_messages' AND policyname='message_read_recipient') THEN
+    RAISE EXCEPTION 'recipient-only message SELECT policy is missing';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
     AND tablename='agent_messages' AND policyname='message_read_sender_own') THEN
-    RAISE EXCEPTION 'sender-owned message SELECT policy is missing (INSERT RETURNING requires row visibility)';
+    RAISE EXCEPTION 'sender SELECT policy must not expose outbound message bodies';
   END IF;
 
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
