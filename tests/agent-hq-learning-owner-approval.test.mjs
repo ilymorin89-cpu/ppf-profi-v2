@@ -24,6 +24,7 @@ test("owner-controlled learning promotion lifecycle", async t => {
     let expId;
     let obsId;
     let sourceId;
+    let sourceId2;
     let entryId;
     const marker = "owner-review-test-" + Date.now();
     try {
@@ -32,10 +33,15 @@ test("owner-controlled learning promotion lifecycle", async t => {
         VALUES ('business_metric',${marker},'verified') RETURNING id
       `;
       sourceId = Number(source.id);
+      const [source2] = await sql`
+        INSERT INTO agent_learning_sources(source_type,title,trust_status)
+        VALUES ('web',${marker + "-independent"},'verified') RETURNING id
+      `;
+      sourceId2 = Number(source2.id);
       const [observation] = await sql`
         INSERT INTO agent_learning_observations(agent_role,observation_type,summary,source_id,evidence)
         VALUES ('growth','measured_outcome',${marker},${sourceId},
-          ${JSON.stringify([{type:'business_metric',metric_key:marker,source_id:sourceId},{type:'verified_external_source',url:'https://example.org/'+marker,source_id:sourceId}])}::jsonb)
+          ${JSON.stringify([{type:'business_metric',metric_key:marker,source_id:sourceId},{type:'verified_external_source',url:'https://example.org/'+marker,source_id:sourceId2}])}::jsonb)
         RETURNING id
       `;
       obsId = Number(observation.id);
@@ -48,12 +54,12 @@ test("owner-controlled learning promotion lifecycle", async t => {
       `;
       expId = Number(experience.id);
       const revise = await ownerReviewExperience(sql, {
-        databaseUrl: url, experienceId: expId, decision: "revise",
+        databaseUrl: url, allowTestDatabase: true, experienceId: expId, decision: "revise",
         ownerId: "test-owner", configuredOwnerId: "test-owner"
       });
       assert.equal(revise.persisted, false);
       const approved = await ownerReviewExperience(sql, {
-        databaseUrl: url, experienceId: expId, decision: "approve",
+        databaseUrl: url, allowTestDatabase: true, experienceId: expId, decision: "approve",
         ownerId: "test-owner", configuredOwnerId: "test-owner", confirmation: "APPROVE " + expId
       });
       entryId = approved.knowledgeEntryId;
@@ -74,7 +80,7 @@ test("owner-controlled learning promotion lifecycle", async t => {
       if (entryId) await sql`DELETE FROM agent_knowledge_entries WHERE id=${entryId}`;
       if (expId) await sql`DELETE FROM agent_experience_records WHERE id=${expId}`;
       if (obsId) await sql`DELETE FROM agent_learning_observations WHERE id=${obsId}`;
-      if (sourceId) await sql`DELETE FROM agent_learning_sources WHERE id=${sourceId}`;
+      if (sourceId && sourceId2) await sql`DELETE FROM agent_learning_sources WHERE id=ANY(${[sourceId,sourceId2]}::bigint[])`;
       await sql.end({ timeout: 5 });
     }
   });
