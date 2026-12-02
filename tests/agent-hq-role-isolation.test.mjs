@@ -156,6 +156,9 @@ test("Agent HQ database roles are isolated by authenticated PostgreSQL identity"
     assert.equal(String(seoInbox[0].id), String(qaMessage.id));
     assert.equal(qaInbox.length, 1);
     assert.equal(String(qaInbox[0].id), String(seoMessage.id));
+    const senderVisibleOwnMessage = await seo`SELECT id FROM agent_messages WHERE id=${seoMessage.id}`;
+    assert.equal(senderVisibleOwnMessage.length, 0,
+      "Sender must not read its outbound message addressed to another role");
     await assert.rejects(
       seo`INSERT INTO agent_messages (task_id,conversation_id,from_role,to_role,kind,body,idempotency_key)
         VALUES (${seoTask.id},${randomUUID()},'qa_security','seo','status','forged',${"m-" + marker + "-forged"})`,
