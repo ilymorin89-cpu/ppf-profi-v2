@@ -194,3 +194,24 @@ Read-only comparison against current `main` was run using the PR head commit SHA
 - Updated the Draft #178 lesson-application test on its existing feature branch (commit `a829569b9680df3c36ea6b75c4539edd83e0cac6`). The prior fixture self-certified `lessonApplied: true`; the revised test derives lesson conformance from observable title/query/character-count fields and makes the measured denominator explicit.
 - GitHub file read-back confirms the patch is present. The commit-check endpoint currently reports zero check runs, so **the patch is not yet CI-verified**. It remains Draft and unmerged; no live model call or production change occurred.
 - Next remediation gate: execute the exact Node test plus relevant Learning Center and Agent HQ suites in an isolated checkout; then inspect #172–177 for concrete code defects and test gaps before any merge decision.
+
+
+## Batch remediation log — 2026-12-02 (continued)
+
+### Completed source corrections on isolated Draft branches
+
+1. **PR #178 — lesson outcome contract:** removed fixture self-attestation (`lessonApplied: true`). The pass rate now derives from observable output checks; exact denominator is checked. Commit: `a829569b9680df3c36ea6b75c4539edd83e0cac6`.
+2. **PR #177 — full lifecycle CI wiring:** the PostgreSQL lifecycle test existed in the branch but was not invoked by the Agent HQ workflow. Added syntax validation and an explicit `node --test tests/agent-hq-learning-full-cycle.test.mjs` CI step. Commit: `f262801a980ee67ba6973127137a074d69bb6549`.
+
+### Validation state
+
+- GitHub read-back confirms both source patches.
+- CI for PR #177 commit is queued (4 jobs observed: syntax, website-build, all-19-container-e2e, four-agent-orchestration-e2e). Queued is not PASS; wait for completion and inspect the new lifecycle test result.
+- Both PRs remain Draft and unmerged. Production, hosted DB and local machine were not changed. No paid model calls.
+
+### Remaining batch, not declared complete
+
+- Audit PR #162 runtime/accounting/security and compare with the accumulated #131–139 implementation; require isolated tests and reconcile migration ownership before selecting a mergeable slice.
+- Audit Learning Center chain #172–178 as one dependency stack: migration order, SQL capability/RLS, role identity, evidence/provenance, CI coverage and runtime import paths. Do not merge a chain with missing/skip-only checks.
+- Audit staging/19-worker provisioning and the real Coordinator → specialist → QA → Supervisor workflow. Distinguish 19 role definitions/container smoke from proven task handoff.
+- Audit remaining open PRs for duplicate branches, obsolete fixes, workflow trigger gaps and test coverage; create a single ranked remediation register before any production change.
