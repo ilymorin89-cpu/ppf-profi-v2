@@ -39,9 +39,9 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema='public' AND table_name='agent_knowledge_entries'
-      AND column_name='source_experience_id'
+    SELECT 1 FROM information_schema.columns AS cols
+    WHERE cols.table_schema='public' AND cols.table_name='agent_knowledge_entries'
+      AND cols.column_name='source_experience_id'
   ) THEN
     RAISE EXCEPTION 'knowledge provenance migration 0015 is missing';
   END IF;
@@ -52,7 +52,8 @@ BEGIN
     RAISE EXCEPTION 'unique knowledge-to-experience provenance index is missing';
   END IF;
 
-  FOREACH role_name IN ARRAY worker_roles LOOP    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=role_name
+  FOREACH role_name IN ARRAY worker_roles LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=role_name
       AND rolcanlogin AND NOT rolsuper AND NOT rolbypassrls AND NOT rolinherit) THEN
       RAISE EXCEPTION 'worker LOGIN role % is missing or has unsafe attributes',role_name;
     END IF;
