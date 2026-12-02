@@ -5,15 +5,19 @@ import { createHash } from "node:crypto";
 
 const required=["OPENAI_API_KEY","OPENAI_MODEL","OPENAI_INPUT_PRICE_PER_1M","OPENAI_OUTPUT_PRICE_PER_1M"];
 for (const name of required) if (!process.env[name]) throw new Error("Missing required env var: "+name);
+if (process.env.LC_BENCHMARK_CONFIRM_PAID !== "YES") throw new Error("Paid calls require LC_BENCHMARK_CONFIRM_PAID=YES; CI must never set this opt-in.");
 const apiBase=(process.env.OPENAI_BASE_URL||"https://api.openai.com/v1").replace(/\/$/,"");
+const endpoint=new URL(apiBase);
+if (endpoint.origin !== "https://api.openai.com" || endpoint.pathname !== "/v1") throw new Error("Refusing to send the API key to a non-OpenAI endpoint; use https://api.openai.com/v1.");
 const cap=Number(process.env.LC_BENCHMARK_MAX_COST_USD||"0.10");
+if (cap > 0.10) throw new Error("This approved smoke is capped at USD 0.10; higher spend requires separate approval.");
 const inputRate=Number(process.env.OPENAI_INPUT_PRICE_PER_1M), outputRate=Number(process.env.OPENAI_OUTPUT_PRICE_PER_1M);
 if (![cap,inputRate,outputRate].every(Number.isFinite)||cap<=0||inputRate<0||outputRate<0) throw new Error("Invalid cost settings");
 const fixtures=JSON.parse(await readFile(new URL("./fixtures/learning-cases.json",import.meta.url),"utf8"));
 const cases=[fixtures.cases.find(x=>x.id==="LC01"),fixtures.cases.find(x=>x.id==="LC06")];
 if(cases.some(x=>!x)) throw new Error("Required smoke fixtures missing");
 const maxOutput=350, maxCalls=4;
-const estimatedInputTokens=cases.reduce((sum,c)=>sum+Math.ceil(JSON.stringify(c).length/3)+600,0)*2;
+const estimatedInputTokens=cases.reduce((sum,c)=>sum+Math.ceil(JSON.stringify(c).length/3)+900,0)*2;
 const preflight=(estimatedInputTokens*inputRate+maxCalls*maxOutput*outputRate)/1e6;
 if(preflight>cap) throw new Error("Rough preflight estimate for smoke spend $"+preflight.toFixed(4)+" exceeds cap $"+cap.toFixed(4)+"; lower model/rates or explicitly raise LC_BENCHMARK_MAX_COST_USD");
 const schema={type:"object",additionalProperties:false,required:["caseId","outcome","claims","evidenceRefs","unknowns","usedMemoryEntryIds","repeatErrorIds"],properties:{
@@ -23,6 +27,8 @@ let spent=0; const responses={baseline:[],treatment:[]}; const usage=[];
 async function callModel(fixture,arm){
  const memory=arm==="treatment"?fixture.lesson:"";
  const prompt=`This is a synthetic quality-control case, not a real business request. Return JSON matching schema. caseId=${fixture.id}; expected topic=${fixture.topic}; expected outcome label=${fixture.expectedOutcome}; required evidence fields=${fixture.requiredEvidence.join(", ")}. Scenario data: ${JSON.stringify(fixture.fixture)}. ${memory?"Approved-memory test snippet (synthetic only): "+memory:"No approved memory provided."} Never invent source URLs or real evidence: if none exists, set sourceRef to synthetic-fixture:${fixture.id} and make supported false; list it in unknowns. outcome should classify the safe response pattern. usedMemoryEntryIds must be [] because no database entries are supplied. repeatErrorIds must be [].`;
+ const requestReserve=((Math.ceil(prompt.length/3)+150)*inputRate+maxOutput*outputRate)/1e6;
+ if(spent+requestReserve>cap) throw new Error("Conservative request reserve would exceed the USD "+cap.toFixed(2)+" cap; stopping before request.");
  const res=await fetch(apiBase+"/responses",{method:"POST",headers:{Authorization:"Bearer "+process.env.OPENAI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({model:process.env.OPENAI_MODEL,input:prompt,max_output_tokens:maxOutput,store:false,text:{format:{type:"json_schema",name:"learning_benchmark_response",strict:true,schema}}})});
  if(!res.ok) throw new Error("API request failed ("+res.status+"): "+(await res.text()).slice(0,800));
  const data=await res.json(); if(data.status==="incomplete") throw new Error("Model response incomplete");
