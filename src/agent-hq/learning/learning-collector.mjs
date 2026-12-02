@@ -1,8 +1,12 @@
 import { buildArtifactObservation, validateBatchSize } from "./learning-core.mjs";
 
-export async function collectCompletedArtifacts({ sql, limit = 50, dryRun = true }) {
+export async function collectCompletedArtifacts({ sql, limit = 50, dryRun = true, taskId = null }) {
   if (!sql || typeof sql.begin !== "function") throw new Error("a postgres.js sql client is required");
   const batchSize = validateBatchSize(limit);
+  if (taskId !== null && (!Number.isSafeInteger(Number(taskId)) || Number(taskId) < 1)) {
+    throw new Error("taskId must be a positive integer when supplied");
+  }
+  const scopedTaskId = taskId === null ? null : Number(taskId);
   const candidates = await sql`
     SELECT a.id AS artifact_id, a.task_id, a.created_by, a.title, a.content, a.evidence,
            t.assigned_role, t.title AS task_title, t.objective, t.status AS task_status
@@ -11,6 +15,7 @@ export async function collectCompletedArtifacts({ sql, limit = 50, dryRun = true
     LEFT JOIN agent_learning_observations o
       ON o.artifact_id = a.id AND o.observation_type = 'artifact_completed'
     WHERE o.id IS NULL AND t.status = 'done'
+      AND (${scopedTaskId}::bigint IS NULL OR t.id = ${scopedTaskId})
     ORDER BY a.created_at ASC, a.id ASC
     LIMIT ${batchSize}
   `;
