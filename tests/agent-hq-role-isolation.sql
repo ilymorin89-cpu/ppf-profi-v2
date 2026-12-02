@@ -80,6 +80,11 @@ BEGIN
   END LOOP;
 
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
+    AND tablename='agent_messages' AND policyname='message_read_sender_own') THEN
+    RAISE EXCEPTION 'sender-owned message SELECT policy is missing (INSERT RETURNING requires row visibility)';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
     AND tablename='agent_tasks' AND policyname='task_read_own_role')
     OR NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
     AND tablename='agent_artifacts' AND policyname='artifact_insert_own_task')
