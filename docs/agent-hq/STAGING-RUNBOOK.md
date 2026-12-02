@@ -136,6 +136,7 @@ Apply only the Agent HQ migration chain to the verified staging database, in thi
 ```sh
 psql "$STAGING_MIGRATION_URL" -v ON_ERROR_STOP=1 -f drizzle/0003_agent_hq.sql
 psql "$STAGING_MIGRATION_URL" -v ON_ERROR_STOP=1 -f drizzle/0004_agent_budget.sql
+# Continue through the reviewed Agent HQ migration chain 0005–0012 as documented below.
 psql "$STAGING_MIGRATION_URL" -v ON_ERROR_STOP=1 -f drizzle/0005_agent_approval_idempotency.sql
 psql "$STAGING_MIGRATION_URL" -v ON_ERROR_STOP=1 -f drizzle/0006_agent_web_search_budget.sql
 psql "$STAGING_MIGRATION_URL" -v ON_ERROR_STOP=1 -f drizzle/0007_agent_task_access.sql
@@ -337,3 +338,25 @@ The complete migration chain and catalog/negative-access assertions pass in disp
 - No web-site, GitHub-write, shell, advertising, payment, or customer-outreach tools.
 - No approval execution UI or automatic approval execution.
 - No claim that a full end-to-end live model/QA test has passed until it is run in staging and independently reviewed.
+
+
+## 9. Learning Center v1 — staging only
+
+The first Learning Center release is specified in LEARNING-CENTER-SPEC.md. It records completed task artifacts as observations and unreviewed experience candidates. It does not call a model, crawl the web, alter agent instructions or promote knowledge automatically.
+
+Apply migration 0013 only after migrations 0003–0012 have been reviewed and applied to the dedicated staging database, and after the agent_supervisor LOGIN has been provisioned. Run it explicitly with psql "$STAGING_MIGRATION_URL" -v ON_ERROR_STOP=1 -f drizzle/0013_agent_learning_center.sql. CI applies 0013 to its disposable PostgreSQL database and checks that the new tables have FORCE RLS, worker LOGINs have no direct table access, and agent_supervisor has the control-plane grants.
+
+Run a dry-run first:
+
+```sh
+export STAGING_DATABASE_URL='postgresql://.../agent_hq_staging?sslmode=require'
+npm run agent-hq:learning -- --once
+```
+
+The CLI refuses database names other than agent_hq_staging and defaults to dry-run. After inspecting the output and confirming the staging target, persist a bounded batch:
+
+```sh
+npm run agent-hq:learning -- --once --apply
+```
+
+For a controlled staging scheduler, use --loop with LEARNING_INTERVAL_MS (minimum 60 seconds) and LEARNING_BATCH_SIZE (1–250). Do not install it as a persistent service until dry-run, migration, RLS and idempotency checks pass. The collector does not require OPENAI_API_KEY and must not make provider or web requests. Do not point this CLI at production.

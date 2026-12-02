@@ -7,7 +7,10 @@ DECLARE
   required_tables TEXT[] := ARRAY[
     'agent_tasks','agent_messages','agent_runs','agent_artifacts','agent_approvals',
     'agent_task_access','agent_worker_principals','agent_budget_config','agent_budget_reservations',
-    'agent_budget_ledger','agent_budget_settlements'
+    'agent_budget_ledger','agent_budget_settlements',
+    'agent_learning_sources','agent_learning_observations','agent_experience_records',
+    'agent_knowledge_entries','agent_learning_jobs','agent_eval_cases','agent_eval_runs',
+    'agent_business_experiments'
   ];
   worker_roles TEXT[] := ARRAY[
     'agent_web_engineer','agent_geo','agent_growth','agent_analytics','agent_vk_strategist',
@@ -79,6 +82,25 @@ BEGIN
       RAISE EXCEPTION 'worker LOGIN % is not bound to its expected enabled principal',role_name;
     END IF;
   END LOOP;
+
+  FOREACH role_name IN ARRAY worker_roles LOOP
+    FOREACH table_name IN ARRAY ARRAY[
+      'agent_learning_sources','agent_learning_observations','agent_experience_records',
+      'agent_knowledge_entries','agent_learning_jobs','agent_eval_cases','agent_eval_runs',
+      'agent_business_experiments'
+    ] LOOP
+      IF has_table_privilege(role_name, 'public.' || table_name, 'SELECT')
+         OR has_table_privilege(role_name, 'public.' || table_name, 'INSERT')
+         OR has_table_privilege(role_name, 'public.' || table_name, 'UPDATE')
+         OR has_table_privilege(role_name, 'public.' || table_name, 'DELETE') THEN
+        RAISE EXCEPTION 'worker role % has direct privilege on Learning Center table %',role_name,table_name;
+      END IF;
+    END LOOP;
+  END LOOP;
+  IF NOT has_table_privilege('agent_supervisor','public.agent_learning_observations','SELECT')
+     OR NOT has_table_privilege('agent_supervisor','public.agent_learning_observations','INSERT') THEN
+    RAISE EXCEPTION 'agent_supervisor lacks Learning Center control-plane access';
+  END IF;
 
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
     AND tablename='agent_worker_principals' AND policyname='worker_principal_budget_owner_read')
