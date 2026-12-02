@@ -49,7 +49,7 @@ test("owner-controlled learning promotion lifecycle", async t => {
         INSERT INTO agent_experience_records(observation_id,agent_role,objective,outcome_status,lesson,confidence,evidence)
         VALUES (${obsId},'growth',${marker},'success',
           'Measured evidence indicates this controlled follow-up improved qualified conversion in the documented test cohort.',
-          0.9,${JSON.stringify([{type:'business_metric',metric_key:marker,source_id:sourceId},{type:'verified_external_source',url:'https://example.org/'+marker,source_id:sourceId}])}::jsonb)
+          0.9,${JSON.stringify([{type:'business_metric',metric_key:marker,source_id:sourceId},{type:'verified_external_source',url:'https://example.org/'+marker,source_id:sourceId2}])}::jsonb)
         RETURNING id
       `;
       expId = Number(experience.id);
@@ -73,7 +73,7 @@ test("owner-controlled learning promotion lifecycle", async t => {
       assert.equal(review.review_status, "approved");
       assert.equal(review.reviewed_by, "test-owner");
       await assert.rejects(() => ownerReviewExperience(sql, {
-        databaseUrl: url, experienceId: expId, decision: "approve",
+        databaseUrl: url, allowTestDatabase: true, experienceId: expId, decision: "approve",
         ownerId: "test-owner", configuredOwnerId: "test-owner", confirmation: "APPROVE " + expId
       }), /no longer a candidate|already promoted/);
     } finally {
