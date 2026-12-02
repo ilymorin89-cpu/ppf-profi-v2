@@ -55,6 +55,7 @@ on:
       - "drizzle/0012_agent_hq_message_write_capability.sql"
       - "drizzle/0013_agent_learning_center.sql"
       - "drizzle/0014_agent_learning_context_read.sql"
+      - "drizzle/0015_agent_knowledge_experience_provenance.sql"
       - "src/agent-hq/learning/**"
       - "tests/agent-hq-register-test-workers.sql"
       - "scripts/agent-hq-staging-register-workers.sql"
