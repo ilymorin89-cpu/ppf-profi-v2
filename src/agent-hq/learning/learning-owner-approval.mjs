@@ -88,9 +88,15 @@ export async function ownerReviewExperience(sql, request) {
     const proposed = reviewed.proposal;
     const sourceIds = evidenceSourceIds(record);
     const validSourceIds = sourceIds.length
-      ? await tx`SELECT id FROM public.agent_learning_sources WHERE id=ANY(${sourceIds}::bigint[])`
+      ? await tx`SELECT id,trust_status FROM public.agent_learning_sources WHERE id=ANY(${sourceIds}::bigint[])`
       : [];
-    const sourceIdArray = validSourceIds.map(row => Number(row.id));
+    const verifiedSourceIds = new Set(
+      validSourceIds.filter(row => row.trust_status === "verified").map(row => Number(row.id))
+    );
+    if (verifiedSourceIds.size < 2) {
+      throw new Error("approval blocked: at least two distinct verified source records must exist");
+    }
+    const sourceIdArray = [...verifiedSourceIds];
     const [entry] = await tx`
       INSERT INTO public.agent_knowledge_entries
         (scope,agent_role,title,content,source_ids,status,version,approved_by,approved_at,created_by,source_experience_id)
