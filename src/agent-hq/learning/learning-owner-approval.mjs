@@ -37,6 +37,10 @@ export async function ownerReviewExperience(sql, request) {
     parsed = validateStagingDatabaseUrl(request.databaseUrl);
   }
   const validated = validateOwnerDecision(request);
+  const [session] = await sql`SELECT current_user AS role`;
+  if (request.allowTestDatabase !== true && session.role !== "agent_supervisor") {
+    throw new Error("owner review must connect as the restricted agent_supervisor database role");
+  }
   if (validated.decision === "revise") {
     const [record] = await sql`
       SELECT e.id,e.observation_id,e.agent_role,e.objective,e.outcome_status,e.lesson,
