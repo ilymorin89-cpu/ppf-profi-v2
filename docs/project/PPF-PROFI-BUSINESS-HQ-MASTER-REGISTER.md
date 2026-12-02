@@ -241,3 +241,10 @@ The two targeted CI fixes above are committed only to their existing feature bra
 - PR #139: committed `89ee1e7b8c294493e4e14e13da3e9bee9cda8565` to avoid `INSERT ... RETURNING` on recipient-hidden messages; this preserves the worker's INSERT-only RLS design. CI is running/awaiting result.
 - PR #167: recovery proof was missing migration 0013 from its explicit migration loop and workflow path filter. Added migration 0013 to the recovery-proof chain and its trigger in commits `6dd4d7e8bbd3e00d4109919b8270ac1a1a24d0a8` and `699e8844c939a29bc77c8259a6742d108a1a1e44`. CI is running/awaiting result.
 - PR #162: migration 0006 CI fix commit `5d803283a34ce16b5ca7fb6bb66abbc44388d360`; CI is running/awaiting result.
+
+
+### Audit correction — latest run results
+
+- PR #162's Agent HQ checks are now green after migration 0006 was added to CI; the separate Website CI still failed because its build job lacks `DATABASE_URL`. A focused Draft PR [#180](https://github.com/ilymorin89-cpu/ppf-profi-v2/pull/180) supplies a non-production placeholder for build-time imports. Its CI has not yet been confirmed green.
+- PR #167's recovery-proof job passed after adding migration 0013 to the recovery script. The other Agent HQ checks were still running at the last query.
+- PR #139: the attempted `INSERT ... RETURNING` adjustment did **not** resolve the RLS violation in the latest four-agent E2E; that speculative change was reverted. Keep #139 blocked. The next diagnosis must inspect the exact effective INSERT policies/migration chain in the disposable DB and capture a policy-by-policy evaluation; do not make another code guess.
