@@ -36,6 +36,20 @@ test("worker claims and dispatches one allowlisted job then completes it", async
   assert.match(calls[2].query, /status='done'/);
 });
 
+test("worker normalizes a JSON-text payload returned by PostgreSQL", async () => {
+  const claimedText = { ...claimed, payload: JSON.stringify({ taskId: 21, artifactId: 7 }) };
+  const { sql } = fakeSql({ responses: [[], [claimedText], [{ id: 21, status: "done" }]] });
+  let received;
+  await runLearningWorkerOnce({
+    sql, workerId: "worker-json-text",
+    handlers: { evaluate_outcome: async job => {
+      received = job.payload;
+      return { accepted: true };
+    } }
+  });
+  assert.deepEqual(received, { taskId: 21, artifactId: 7 });
+});
+
 test("worker returns idle without invoking handlers when queue is empty", async () => {
   const { sql } = fakeSql({ responses: [[] , []] });
   let invoked = false;
