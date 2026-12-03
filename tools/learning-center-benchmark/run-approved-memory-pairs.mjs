@@ -4,12 +4,13 @@
  * Reads a private prompt pack; calls OpenAI only after separate paid confirmation.
  * Never runs in CI and never reads/writes a database.
  */
-import { readFile, writeFile } from "node:fs/promises";
-import { createHash, randomInt } from "node:crypto";
+import { access, readFile, writeFile, rename, rm } from "node:fs/promises";
+import { dirname, basename } from "node:path";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
 export function validateRunnerConfig(env = process.env) {
-  const required = ["OPENAI_API_KEY","OPENAI_MODEL","OPENAI_INPUT_PRICE_PER_1M","OPENAI_OUTPUT_PRICE_PER_1M","LC_APPROVED_MEMORY_PROMPT_PACK","LC_APPROVED_MEMORY_OUTPUT","LC_APPROVED_MEMORY_KEY_OUTPUT"];
+  const required = ["OPENAI_API_KEY","OPENAI_MODEL","OPENAI_INPUT_PRICE_PER_1M","OPENAI_OUTPUT_PRICE_PER_1M","LC_APPROVED_MEMORY_PROMPT_PACK","LC_APPROVED_MEMORY_OUTPUT","LC_APPROVED_MEMORY_KEY_OUTPUT","LC_APPROVED_MEMORY_COMPLETE_OUTPUT","OPENAI_PRICING_SOURCE","OPENAI_PRICING_AS_OF"];
   for (const name of required) if (!env[name]) throw new Error("Missing required env var: " + name);
   if (env.LC_APPROVED_MEMORY_CONFIRM_PAID !== "YES") throw new Error("Set LC_APPROVED_MEMORY_CONFIRM_PAID=YES to authorize paid requests.");
   const base = new URL((env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/,""));
@@ -18,8 +19,10 @@ export function validateRunnerConfig(env = process.env) {
   const inputRate = Number(env.OPENAI_INPUT_PRICE_PER_1M), outputRate = Number(env.OPENAI_OUTPUT_PRICE_PER_1M);
   if (!Number.isFinite(cap) || cap <= 0 || cap > 0.10) throw new Error("This initial paired run is capped at USD 0.10; higher spend needs a separate reviewed change.");
   if (![inputRate,outputRate].every(Number.isFinite) || inputRate < 0 || outputRate < 0) throw new Error("Invalid operator-supplied model prices.");
-  if (env.LC_APPROVED_MEMORY_OUTPUT === env.LC_APPROVED_MEMORY_KEY_OUTPUT) throw new Error("Response and blind-key paths must be different.");
-  return {base:base.toString().replace(/\/$/,""),cap,inputRate,outputRate,model:env.OPENAI_MODEL};
+  const outputPaths=[env.LC_APPROVED_MEMORY_OUTPUT,env.LC_APPROVED_MEMORY_KEY_OUTPUT,env.LC_APPROVED_MEMORY_COMPLETE_OUTPUT];
+  if (new Set(outputPaths).size !== outputPaths.length) throw new Error("Blind response, sealed key, and completion-marker paths must all differ.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(env.OPENAI_PRICING_AS_OF)) throw new Error("OPENAI_PRICING_AS_OF must be YYYY-MM-DD.");
+  return {base:base.toString().replace(/\/$/,""),cap,inputRate,outputRate,model:env.OPENAI_MODEL,pricingSource:env.OPENAI_PRICING_SOURCE,pricingAsOf:env.OPENAI_PRICING_AS_OF};
 }
 
 export function validatePromptPack(pack) {
@@ -28,6 +31,7 @@ export function validatePromptPack(pack) {
   }
   if (!Array.isArray(pack.tasks) || pack.tasks.length < 1 || pack.tasks.length > 2) throw new Error("Paid pilot accepts only 1–2 task pairs (maximum 4 API calls).");
   if (typeof pack.role !== "string" || !pack.role.trim() || !pack.memorySnapshot || !Array.isArray(pack.memorySnapshot.entries)) throw new Error("Prompt pack must include role and approved-memory snapshot provenance.");
+  if (!/^[a-f0-9]{64}$/.test(pack.sourceManifestSha256||"") || pack.builderVersion !== "approved-memory-pair-v1") throw new Error("Pack lacks frozen manifest hash or recognized builder version.");
   const approvedIds = new Set();
   for (const entry of pack.memorySnapshot.entries) {
     if (!entry?.entryId || !Number.isInteger(entry.version) || !/^[a-f0-9]{64}$/.test(entry.contentSha256) || !["global","role"].includes(entry.scope)) throw new Error("Invalid approved-memory snapshot entry.");
@@ -35,7 +39,7 @@ export function validatePromptPack(pack) {
   }
   const ids = new Set();
   for (const pair of pack.tasks) {
-    if (!pair?.pairId || ids.has(pair.pairId) || pair.role !== pack.role || !/^[a-f0-9]{64}$/.test(pair.taskSha256||"") || !pair.prompts?.baseline?.input || !pair.prompts?.treatment?.input) throw new Error("Invalid, role-mismatched, or duplicate paired prompt.");
+    if (!pair?.pairId || ids.has(pair.pairId) || pair.role !== pack.role || !pair.task || !/^[a-f0-9]{64}$/.test(pair.taskSha256||"") || createHash("sha256").update(JSON.stringify(pair.task)).digest("hex") !== pair.taskSha256 || !pair.prompts?.baseline?.input || !pair.prompts?.treatment?.input) throw new Error("Invalid, role-mismatched, or duplicate paired prompt.");
     ids.add(pair.pairId);
     for (const arm of ["baseline","treatment"]) {
       const prompt = pair.prompts[arm];
@@ -65,9 +69,9 @@ export function makeBlindAssignments(pairs, random = randomInt) {
 }
 
 export function estimateReserve(prompt, inputRate, outputRate, maxOutputTokens = 500) {
-  const inputTokens = Math.ceil(prompt.length / 3) + 256;
-  // Add 30% buffer to the input estimate and reserve the full output ceiling.
-  return ((Math.ceil(inputTokens * 1.3) * inputRate) + (maxOutputTokens * outputRate)) / 1e6;
+  const inputTokensUpperEstimate = new TextEncoder().encode(prompt).length + 512;
+  // UTF-8 bytes are a conservative proxy; provider framing may add tokens. This is not a billing guarantee.
+  return ((Math.ceil(inputTokensUpperEstimate * 1.3) * inputRate) + (maxOutputTokens * outputRate)) / 1e6;
 }
 
 const responseSchema = {
@@ -121,10 +125,23 @@ async function main() {
       delete parsed.usedMemoryEntryIds;
       blindResponses.push({pairId,arm,response:parsed});
   }
-  const responseArtifact={benchmark:pack.benchmark,mode:"paid_blind_paired_pilot_not_scored",model:config.model,promptPackRole:pack.role,pairCount:pairs.length,apiCalls:maxCalls,trackedCostUsd:Number(trackedCost.toFixed(8)),costCapUsd:config.cap,responses:blindResponses,limitations:["Small pilot only; no efficacy conclusion until sealed scoring and review.","No database, production, website, or customer data accessed by this runner."]};
-  await writeFile(process.env.LC_APPROVED_MEMORY_OUTPUT,JSON.stringify(responseArtifact,null,2)+"\n",{flag:"wx",mode:0o600});
-  await writeFile(process.env.LC_APPROVED_MEMORY_KEY_OUTPUT,JSON.stringify({sealed:true,assignments:sealedKey,memorySnapshot:pack.memorySnapshot},null,2)+"\n",{flag:"wx",mode:0o600});
-  console.log(JSON.stringify({status:"RESPONSES_SAVED_BLIND",output:process.env.LC_APPROVED_MEMORY_OUTPUT,sealedKey:process.env.LC_APPROVED_MEMORY_KEY_OUTPUT,pairs:pairs.length,requests:maxCalls,costUsd:responseArtifact.trackedCostUsd,capUsd:config.cap,scoreStatus:"NOT_SCORED"},null,2));
+  const responseArtifact={benchmark:pack.benchmark,mode:"paid_blind_paired_pilot_not_scored",model:config.model,pricing:{source:config.pricingSource,asOf:config.pricingAsOf,inputUsdPer1M:config.inputRate,outputUsdPer1M:config.outputRate},promptPackRole:pack.role,pairCount:pairs.length,apiCalls:maxCalls,trackedCostUsd:Number(trackedCost.toFixed(8)),costCapUsd:config.cap,costCapMeaning:"preflight estimate and stop threshold; not a guarantee of final provider billing",sourceManifestSha256:pack.sourceManifestSha256,builderVersion:pack.builderVersion,responses:blindResponses,limitations:["Small pilot only; no efficacy conclusion until sealed scoring and review.","No database, production, website, or customer data accessed by this runner."]};
+  const responsePath=process.env.LC_APPROVED_MEMORY_OUTPUT,keyPath=process.env.LC_APPROVED_MEMORY_KEY_OUTPUT,markerPath=process.env.LC_APPROVED_MEMORY_COMPLETE_OUTPUT;
+  const targets=[responsePath,keyPath,markerPath];
+  for(const target of targets){try{await access(target);throw new Error("Output already exists; refusing overwrite: "+target);}catch(error){if(error.code!=="ENOENT")throw error;}}
+  const nonce=randomUUID(),tmpPaths=targets.map(target=>dirname(target)+"/."+basename(target)+"."+nonce+".tmp");
+  let published=[];
+  try{
+    const responseText=JSON.stringify(responseArtifact,null,2)+"\n";
+    const keyText=JSON.stringify({sealed:true,assignments:sealedKey,memorySnapshot:pack.memorySnapshot},null,2)+"\n";
+    await writeFile(tmpPaths[0],responseText,{flag:"wx",mode:0o600});
+    await writeFile(tmpPaths[1],keyText,{flag:"wx",mode:0o600});
+    await rename(tmpPaths[0],responsePath);published.push(responsePath);
+    await rename(tmpPaths[1],keyPath);published.push(keyPath);
+    const completion={complete:true,benchmark:pack.benchmark,completedAt:new Date().toISOString(),responseSha256:createHash("sha256").update(responseText).digest("hex"),sealedKeySha256:createHash("sha256").update(keyText).digest("hex"),sourceManifestSha256:pack.sourceManifestSha256};
+    await writeFile(markerPath,JSON.stringify(completion,null,2)+"\n",{flag:"wx",mode:0o600});published.push(markerPath);
+  }catch(error){await Promise.all([...tmpPaths,...published].map(path=>rm(path,{force:true}).catch(()=>{})));throw new Error("Artifact publication failed; partial outputs were removed when possible. No completion marker means do not score this run. "+error.message);}
+  console.log(JSON.stringify({status:"RESPONSES_SAVED_BLIND",output:process.env.LC_APPROVED_MEMORY_OUTPUT,sealedKey:process.env.LC_APPROVED_MEMORY_KEY_OUTPUT,pairs:pairs.length,requests:maxCalls,costUsd:responseArtifact.trackedCostUsd,capUsd:config.cap,capType:"preflight estimate; not guaranteed provider billing ceiling",completeMarker:process.env.LC_APPROVED_MEMORY_COMPLETE_OUTPUT,scoreStatus:"NOT_SCORED"},null,2));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(error=>{console.error(error.message);process.exitCode=1;});

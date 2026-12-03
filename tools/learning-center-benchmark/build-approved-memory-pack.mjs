@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Read-only local prompt-pack builder. Does not call a model or write to the database.
 import { readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import postgres from "postgres";
 import { loadApprovedKnowledgeSnapshot } from "../../src/agent-hq/learning/approved-knowledge-context.mjs";
 import { buildApprovedMemoryPair } from "./approved-memory-pair.mjs";
@@ -21,7 +22,9 @@ if (!["postgres:","postgresql:"].includes(url.protocol) || url.pathname !== "/ag
 }
 if (databaseUrl === process.env.DATABASE_URL) throw new Error("Benchmark role URL must not equal DATABASE_URL.");
 
-const manifest = JSON.parse(await readFile(inputPath,"utf8"));
+const manifestRaw = await readFile(inputPath,"utf8");
+const manifest = JSON.parse(manifestRaw);
+const sourceManifestSha256 = createHash("sha256").update(manifestRaw).digest("hex");
 if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.tasks) || manifest.tasks.length < 1 || manifest.tasks.length > 12) {
   throw new Error("Task manifest must be schemaVersion 1 with 1..12 frozen tasks.");
 }
@@ -49,6 +52,8 @@ try {
       createdAt:new Date().toISOString(),
       database:"agent_hq_staging",
       role,
+      sourceManifestSha256,
+      builderVersion: "approved-memory-pair-v1",
       memorySnapshot:{retrievedAt:snapshot.retrievedAt,entryCount:snapshot.entryCount,limit:snapshot.limit,entries:snapshot.entries},
       tasks:pairs,
       warning:"Contains approved internal memory in treatment prompts. Store securely. No model/API request has been made."
