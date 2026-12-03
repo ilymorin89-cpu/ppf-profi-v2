@@ -29,7 +29,7 @@
     "agent-hq:learning:local:test": "node --test tests/agent-hq-learning-local.test.mjs",
     "agent-hq:training:test": "node --test tests/agent-hq-training-curriculum.test.mjs",
     "agent-hq:training:local": "node scripts/agent-hq-training-local.mjs check",
-    "agent-hq:learning-benchmark": "node --test tools/learning-center-benchmark/engine.test.mjs"
+    "agent-hq:learning-benchmark": "node --test tools/learning-center-benchmark/engine.test.mjs tools/learning-center-benchmark/approved-memory-pair.test.mjs tools/learning-center-benchmark/run-approved-memory-pairs.test.mjs"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.2",
