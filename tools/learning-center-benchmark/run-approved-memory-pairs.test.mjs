@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateRunnerConfig, validatePromptPack, makeBlindAssignments, estimateReserve } from "./run-approved-memory-pairs.mjs";
+import { validateRunnerConfig, validatePromptPack, makeBlindAssignments, estimateReserve, assertOutputPathsAvailable } from "./run-approved-memory-pairs.mjs";
 
 import { createHash } from "node:crypto";
 const entry={entryId:"e1",version:1,scope:"global",contentSha256:"a".repeat(64)};
@@ -39,4 +39,11 @@ test("assignment hides arm identity and randomized order can be tested",()=>{
 
 test("reserve uses configured rates and bounded output",()=>{
  assert.ok(estimateReserve("short",1,1)>0);
+});
+
+test("output destinations are checked before requests and existing artifacts fail closed",async()=>{
+ const missing=async()=>{const error=new Error("not found");error.code="ENOENT";throw error;};
+ await assertOutputPathsAvailable(["new-response.json","new-key.json","new-complete.json"],missing);
+ const existing=async path=>{if(path==="occupied.json")return true;const error=new Error("not found");error.code="ENOENT";throw error;};
+ await assert.rejects(assertOutputPathsAvailable(["first-new.json","occupied.json","last-new.json"],existing),/Output already exists; refusing overwrite/);
 });

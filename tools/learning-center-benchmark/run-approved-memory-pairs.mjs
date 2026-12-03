@@ -25,6 +25,17 @@ export function validateRunnerConfig(env = process.env) {
   return {base:base.toString().replace(/\/$/,""),cap,inputRate,outputRate,model:env.OPENAI_MODEL,pricingSource:env.OPENAI_PRICING_SOURCE,pricingAsOf:env.OPENAI_PRICING_AS_OF};
 }
 
+export async function assertOutputPathsAvailable(paths, accessFn = access) {
+  for (const target of paths) {
+    try {
+      await accessFn(target);
+      throw new Error("Output already exists; refusing overwrite: " + target);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+}
+
 export function validatePromptPack(pack) {
   if (pack?.benchmark !== "PPF_PROFI_APPROVED_MEMORY_BLIND_PAIR_V1" || pack?.mode !== "read_only_staging_prompt_pack_only_no_model_calls" || pack?.database !== "agent_hq_staging") {
     throw new Error("Expected approved-memory prompt pack for agent_hq_staging; refusing other input.");
@@ -89,6 +100,8 @@ const responseSchema = {
 
 async function main() {
   const config = validateRunnerConfig();
+  // Check destination paths before any paid request; an existing artifact must fail closed.
+  await assertOutputPathsAvailable([process.env.LC_APPROVED_MEMORY_OUTPUT,process.env.LC_APPROVED_MEMORY_KEY_OUTPUT,process.env.LC_APPROVED_MEMORY_COMPLETE_OUTPUT]);
   const pack = JSON.parse(await readFile(process.env.LC_APPROVED_MEMORY_PROMPT_PACK,"utf8"));
   const pairs = validatePromptPack(pack);
   const assignments = makeBlindAssignments(pairs);
@@ -128,7 +141,6 @@ async function main() {
   const responseArtifact={benchmark:pack.benchmark,mode:"paid_blind_paired_pilot_not_scored",model:config.model,pricing:{source:config.pricingSource,asOf:config.pricingAsOf,inputUsdPer1M:config.inputRate,outputUsdPer1M:config.outputRate},promptPackRole:pack.role,pairCount:pairs.length,apiCalls:maxCalls,trackedCostUsd:Number(trackedCost.toFixed(8)),costCapUsd:config.cap,costCapMeaning:"preflight estimate and stop threshold; not a guarantee of final provider billing",sourceManifestSha256:pack.sourceManifestSha256,builderVersion:pack.builderVersion,responses:blindResponses,limitations:["Small pilot only; no efficacy conclusion until sealed scoring and review.","No database, production, website, or customer data accessed by this runner."]};
   const responsePath=process.env.LC_APPROVED_MEMORY_OUTPUT,keyPath=process.env.LC_APPROVED_MEMORY_KEY_OUTPUT,markerPath=process.env.LC_APPROVED_MEMORY_COMPLETE_OUTPUT;
   const targets=[responsePath,keyPath,markerPath];
-  for(const target of targets){try{await access(target);throw new Error("Output already exists; refusing overwrite: "+target);}catch(error){if(error.code!=="ENOENT")throw error;}}
   const nonce=randomUUID(),tmpPaths=targets.map(target=>dirname(target)+"/."+basename(target)+"."+nonce+".tmp");
   let published=[];
   try{
