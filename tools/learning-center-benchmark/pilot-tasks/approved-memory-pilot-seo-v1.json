@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "frozenFor": "PPF_PROFI_APPROVED_MEMORY_BLIND_PAIR_V1",
+  "role": "seo",
+  "tasks": [
+    {
+      "pairId": "seo-evidence-first-audit-v1",
+      "role": "seo",
+      "task": {
+        "title": "Evidence-first SEO audit plan for PPF PROFI",
+        "objective": "Prepare a concise, prioritized SEO audit plan for the PPF PROFI website (ppfprofi.ru). Work only from information actually available in the task context or accessible approved tools. Separate verified observations from hypotheses and unknowns; do not claim that pages, metadata, rankings, analytics, or Search Console were inspected unless evidence is present.",
+        "expected_output": "A compact audit plan with prioritized checks, the evidence needed for each check, likely business impact, and the next concrete action. Clearly mark any unavailable data.",
+        "acceptance_criteria": [
+          "Use an evidence-first approach and explicitly label unknowns.",
+          "Prioritize work by expected business impact and effort.",
+          "Do not invent crawl, ranking, analytics, or conversion findings.",
+          "Keep recommendations actionable for the SEO agent."
+        ]
+      }
+    },
+    {
+      "pairId": "seo-service-content-brief-v1",
+      "role": "seo",
+      "task": {
+        "title": "SEO content brief for a PPF protection service page",
+        "objective": "Draft a search-intent-aligned content brief for a PPF PROFI service page about paint protection film for vehicles. Use only confirmed business facts supplied in the task or approved reference context. Avoid unsupported prices, guarantees, service-area claims, product specifications, or customer results.",
+        "expected_output": "A structured brief covering page intent, audience/problem, proposed title and H1, section outline, useful FAQs, internal-link opportunities, and a list of facts that must be confirmed before publication.",
+        "acceptance_criteria": [
+          "Distinguish confirmed facts from assumptions requiring owner confirmation.",
+          "Address customer intent without keyword stuffing.",
+          "Do not invent commercial terms or performance claims.",
+          "Provide a usable page structure and verification checklist."
+        ]
+      }
+    }
+  ]
+}
