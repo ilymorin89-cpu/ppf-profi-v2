@@ -50,6 +50,7 @@ export function buildApprovedMemoryPair({ task, role, snapshot, pairId }) {
     schemaVersion: 1,
     pairId,
     role,
+    task: cleanTask,
     taskSha256: createHash("sha256").update(JSON.stringify(cleanTask)).digest("hex"),
     prompts: {
       baseline: {input:baselinePrompt,sha256:createHash("sha256").update(baselinePrompt).digest("hex"),memoryEntryIds:[]},
