@@ -184,6 +184,10 @@ jobs:
           node --check src/agent-hq/learning/learning-worker-dispatcher.mjs
           node --check tests/agent-hq-learning-worker-dispatcher.test.mjs
           node --test tests/agent-hq-learning-worker-dispatcher.test.mjs
+          node --check src/agent-hq/learning/learning-center-postgres-loaders.mjs
+          node --check src/agent-hq/learning/learning-center-runtime.mjs
+          node --check tests/agent-hq-learning-center-postgres.integration.test.mjs
+          node --test tests/agent-hq-learning-center-postgres.integration.test.mjs
           node --check src/agent-hq/learning/learning-center-handlers.mjs
           node --check tests/agent-hq-learning-center-handlers.test.mjs
           node --test tests/agent-hq-learning-center-handlers.test.mjs
