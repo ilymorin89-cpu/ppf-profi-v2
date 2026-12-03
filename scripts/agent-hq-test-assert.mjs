@@ -111,6 +111,7 @@ try {
       }
     ]
   });
+  console.log("Learning Center runtime evidence diagnostics:", JSON.stringify(outcome, null, 2));
   assert.equal(outcome.status, "success", "runtime Learning Center evidence evaluation must PASS");
   assert.equal(outcome.value, 1, "both observed runtime checks must pass");
   console.log(JSON.stringify({ result: "PASS", test: "learning-center-runtime-memory-and-outcome", outcome }, null, 2));
