@@ -9,7 +9,9 @@ test("approved lesson is passed as quoted reference and deterministic task outpu
     content: lesson, version: 1, valid_from: new Date(), valid_until: null
   };
   const sql = async strings => {
-    assert.match(strings.join(" "), /agent_learning_context/);
+    const query = strings.join(" ");
+    if (query.includes("agent_role_for_session")) return [{ role: "seo" }];
+    assert.match(query, /agent_learning_context/);
     return [entry];
   };
 
