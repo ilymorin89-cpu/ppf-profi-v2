@@ -53,10 +53,13 @@ test("isolated PostgreSQL: queued outcome job loads trusted rows, persists obser
     assert.equal(result.state, "done", "runtime handler failed: " + (result.error || result.reason || "unknown error"));
     assert.equal(result.jobType, "evaluate_outcome");
 
-    const [job] = await sql`SELECT status, payload FROM public.agent_learning_jobs WHERE id=${jobId}`;
+    const [job] = await sql`SELECT status, payload::text AS payload_text FROM public.agent_learning_jobs WHERE id=${jobId}`;
     assert.equal(job.status, "done");
-    const persistedPayload = typeof job.payload === "string" ? JSON.parse(job.payload) : job.payload;
-    assert.equal(persistedPayload.result?.handler, "evaluate_outcome/v1", "completed result must be persisted in the job payload");
+    // Read the canonical JSONB text so this assertion is independent of the
+    // postgres.js JSONB decoder and exposes the stored shape on failure.
+    const persistedPayload = JSON.parse(job.payload_text);
+    assert.equal(persistedPayload.result?.handler, "evaluate_outcome/v1",
+      "completed result must be persisted in job payload; actual=" + JSON.stringify(persistedPayload));
     const [observation] = await sql`
       SELECT id, metric_value FROM public.agent_learning_observations
       WHERE artifact_id=${artifactId} AND observation_type='lesson_outcome_evaluated'
