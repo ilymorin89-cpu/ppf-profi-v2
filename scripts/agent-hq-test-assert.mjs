@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import postgres from "postgres";
 import { evaluateLessonOutcome } from "../src/agent-hq/learning/lesson-outcome-evaluator.mjs";
+import { persistLessonOutcome } from "../src/agent-hq/learning/lesson-outcome-persistence.mjs";
 
 const url = process.env.AGENT_HQ_TEST_DATABASE_URL;
 const marker = process.env.AGENT_HQ_TEST_MARKER || "agent_hq_19role_e2e";
@@ -122,7 +123,21 @@ try {
   console.log("Learning Center runtime evidence diagnostics:", JSON.stringify(outcome, null, 2));
   assert.equal(outcome.status, "success", "runtime Learning Center evidence evaluation must PASS");
   assert.equal(outcome.value, 1, "both observed runtime checks must pass");
-  console.log(JSON.stringify({ result: "PASS", test: "learning-center-runtime-memory-and-outcome", outcome }, null, 2));
+  const persistedOutcome = await persistLessonOutcome({ sql, evaluation: outcome });
+  assert.equal(persistedOutcome.created, true, "measured outcome must be persisted once");
+  assert.equal(persistedOutcome.reviewStatus, "candidate", "learning remains owner-review gated");
+  const [storedOutcome] = await sql`
+    SELECT o.metric_key,o.metric_value,e.outcome_status,e.review_status,e.evidence
+    FROM agent_learning_observations o
+    JOIN agent_experience_records e ON e.observation_id=o.id
+    WHERE o.id=${persistedOutcome.observationId}
+  `;
+  assert.equal(storedOutcome.metric_key, "acceptance_criteria_pass_rate");
+  assert.equal(Number(storedOutcome.metric_value), 1);
+  assert.equal(storedOutcome.outcome_status, "success");
+  assert.equal(storedOutcome.review_status, "candidate");
+  assert.ok(storedOutcome.evidence);
+  console.log(JSON.stringify({ result: "PASS", test: "learning-center-runtime-memory-outcome-persisted", outcome, persistedOutcome }, null, 2));
 
   console.log(JSON.stringify({
     result: "PASS",
