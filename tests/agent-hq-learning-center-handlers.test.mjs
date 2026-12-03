@@ -14,6 +14,8 @@ function queueSql({ claimed }) {
     return [];
   };
   sql.begin = callback => callback(sql);
+  // Match postgres.js: completion merges the JSON result into the JSONB payload.
+  sql.json = value => value;
   return { sql, calls };
 }
 
