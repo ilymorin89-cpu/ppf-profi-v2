@@ -107,3 +107,27 @@ Any blocking failure prevents `PASS`, even when the numeric score is high. The r
 ## Current limitations / next gate
 
 V1 defines the task packs and deterministic grading contract. It does not yet execute the 19 workers with live model responses or write scores into Learning Center. That next stage requires a separately approved model-call budget, captured model/version and token/cost metadata, output retention rules and independent QA review. Until then, no paid calls are part of this benchmark.
+
+
+## Live worker integration (isolated database only)
+
+The live runner connects the scoring contract to the real Agent HQ worker lifecycle. It creates 19 independent queue tasks (one per registered role), each with its own case ID, objective, evidence pack and role-specific output contract. Each task is claimed and executed by the existing worker under that role's authenticated PostgreSQL LOGIN. The saved result artifact is parsed and passed to the deterministic capability evaluator.
+
+The runner is intentionally separate from GitHub Actions and must be started manually on the owner's local machine. It refuses to connect to anything except loopback PostgreSQL database agent_hq_test, requires all 19 role URLs, verifies each LOGIN-to-role mapping, refuses to start while another worker task is queued/running, and does not change budget settings. Benchmark tasks have tool execution disabled, including web search, inter-agent messaging, delegation and approval requests. Tasks and result artifacts remain in the isolated database for audit; the report stores task/run/artifact IDs and artifact hashes rather than duplicating raw responses.
+
+### Required environment
+
+- AGENT_HQ_TEST_DATABASE_URL: local admin connection as agent_test to agent_hq_test.
+- AGENT_HQ_ROLE_TEST_URL_<ROLE> for each of the 19 roles, for example AGENT_HQ_ROLE_TEST_URL_QA_SECURITY; each connection must authenticate as agent_<role> and map to the same isolated database.
+- OPENAI_API_KEY and AGENT_MODEL: the real provider key and model label.
+- Agent budget must already be enabled with positive daily, monthly and per-run caps. The runner does not enable or raise them.
+
+### Manual live run
+
+Run only when the owner approves provider calls and the isolated DB/budget have been checked:
+
+    npm run agent-hq:capability:run -- --live --confirm-provider-calls YES --out reports/capability-live.json
+
+Optional flags: --model MODEL_NAME and --max-output-tokens 1200 (allowed range 256-8192). The explicit --live and confirmation flag are mandatory; otherwise no database task is created. The worker uses AGENT_MODEL (or --model), disables web search and all worker tools for these benchmark tasks, and records actual usage/cost through the existing budget reservation and settlement path.
+
+The run is a real model evaluation, not a synthetic pass fixture. A response that is not one valid JSON object or that fails its role rubric is recorded as a failed/missing role. PASS is possible only when exactly one valid passing response exists for each of the 19 roles. Local worker integration tests validate task construction and artifact parsing without calling a model or connecting to a database.
