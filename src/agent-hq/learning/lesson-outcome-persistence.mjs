@@ -97,6 +97,8 @@ export async function persistLessonOutcome({ sql, evaluation } = {}) {
       return { created: false, observationId: existing ? Number(existing.id) : null, artifactId };
     }
 
+    // A passing acceptance check is not confidence that this lesson generalizes or drives business impact.
+    // Keep confidence at zero until independent evidence and owner review establish that claim.
     const outcomeStatus = evaluation.status === "success" ? "success" : "failure";
     const lesson = "Measured outcome: " + passed + " of " + denominator +
       " acceptance checks passed (" + Math.round(value * 10000) / 100 + "%). " +
@@ -107,7 +109,7 @@ export async function persistLessonOutcome({ sql, evaluation } = {}) {
          confidence, evidence, review_status)
       VALUES
         (${observation.id}, ${role}, ${String(provenance.objective || "Objective not recorded")},
-         ${outcomeStatus}, ${lesson}, 1.000, ${JSON.stringify(evidence)}::jsonb, 'candidate')
+         ${outcomeStatus}, ${lesson}, 0.000, ${JSON.stringify(evidence)}::jsonb, 'candidate')
       ON CONFLICT (observation_id) DO NOTHING
       RETURNING id
     `;

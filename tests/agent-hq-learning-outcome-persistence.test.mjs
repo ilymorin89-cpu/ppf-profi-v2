@@ -48,6 +48,9 @@ test("persists verified outcome as a candidate with exact provenance", async () 
   });
   assert.ok(calls.some(x => x.query.includes("lesson_outcome_evaluated")));
   assert.ok(calls.some(x => x.query.includes("'candidate'")));
+  const experienceInsert = calls.find(x => x.query.includes("INSERT INTO agent_experience_records"));
+  assert.match(experienceInsert.query, /confidence, evidence, review_status[\s\S]*0\.000[\s\S]*candidate/,
+    "task acceptance rate must not be stored as lesson confidence");
 });
 
 test("fails closed when the approved memory version is no longer valid", async () => {
