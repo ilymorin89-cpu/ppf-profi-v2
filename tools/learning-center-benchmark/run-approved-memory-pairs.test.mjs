@@ -22,7 +22,7 @@ test("only verified staging packs and up to two task pairs accepted",()=>{
  assert.throws(()=>validatePromptPack({...pack,tasks:[{...pair,prompts:{...pair.prompts,treatment:{...pair.prompts.treatment,sha256:"c".repeat(64)}}}]}),/integrity hash/);
  assert.throws(()=>validatePromptPack({...pack,memorySnapshot:{entries:[]}}),/absent from the approved snapshot/);
  assert.throws(()=>validatePromptPack({...pack,tasks:[pair,{...pair,pairId:"pair-2"}, {...pair,pairId:"pair-3"}]}),/1–2 task pairs/);
- assert.throws(()=>validatePromptPack({...pack,tasks:[{...pair,prompts:{...pair.prompts,baseline:{input:"x",memoryEntryIds:["bad"]}}}]}),/zero memory/);
+ assert.throws(()=>validatePromptPack({...pack,tasks:[{...pair,prompts:{...pair.prompts,baseline:{input:"x",sha256:createHash("sha256").update("x").digest("hex"),memoryEntryIds:["bad"]}}}]}),/zero memory/);
 });
 
 test("assignment hides arm identity and randomized order can be tested",()=>{
