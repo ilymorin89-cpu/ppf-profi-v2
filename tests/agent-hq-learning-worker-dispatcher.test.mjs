@@ -9,6 +9,8 @@ function fakeSql({ responses = [] } = {}) {
     return responses.shift() || [];
   };
   sql.begin = callback => callback(sql);
+  // Match postgres.js JSONB serialization API used by queue completion.
+  sql.json = value => value;
   return { sql, calls };
 }
 
