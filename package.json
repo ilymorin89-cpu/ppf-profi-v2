@@ -30,7 +30,8 @@
     "agent-hq:training:test": "node --test tests/agent-hq-training-curriculum.test.mjs",
     "agent-hq:training:local": "node scripts/agent-hq-training-local.mjs check",
     "agent-hq:learning-benchmark": "node --test tools/learning-center-benchmark/engine.test.mjs",
-    "agent-hq:learning-queue:test": "node --test tests/agent-hq-learning-job-queue.test.mjs"
+    "agent-hq:learning-queue:test": "node --test tests/agent-hq-learning-job-queue.test.mjs",
+    "agent-hq:learning-worker:test": "node --test tests/agent-hq-learning-worker-dispatcher.test.mjs"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.2",
