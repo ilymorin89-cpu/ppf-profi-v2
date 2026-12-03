@@ -36,13 +36,22 @@ function validateHandlers(handlers) {
 }
 
 function safeJob(job) {
+  let payload = job.payload;
+  // PostgreSQL JSONB is normally decoded by postgres.js, but some trusted
+  // adapters/configurations return JSON text. Normalize both representations.
+  if (typeof payload === "string") {
+    try { payload = JSON.parse(payload); }
+    catch { throw new Error("claimed job payload is invalid JSON"); }
+  }
+  if (payload === null || payload === undefined) payload = {};
+  if (typeof payload !== "object" || Array.isArray(payload)) {
+    throw new Error("claimed job payload must be a JSON object");
+  }
   return Object.freeze({
     id: Number(job.id),
     jobType: String(job.job_type),
     targetRole: job.target_role ?? null,
-    payload: job.payload && typeof job.payload === "object" && !Array.isArray(job.payload)
-      ? Object.freeze({ ...job.payload })
-      : Object.freeze({}),
+    payload: Object.freeze({ ...payload }),
     attempts: Number(job.attempts),
     maxAttempts: Number(job.max_attempts),
     idempotencyKey: String(job.idempotency_key)
