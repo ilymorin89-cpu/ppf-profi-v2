@@ -107,7 +107,7 @@ export async function persistLessonOutcome({ sql, evaluation } = {}) {
          confidence, evidence, review_status)
       VALUES
         (${observation.id}, ${role}, ${String(provenance.objective || "Objective not recorded")},
-         ${outcomeStatus}, ${lesson}, 1.000, ${JSON.stringify(evidence)}::jsonb, 'candidate')
+         ${outcomeStatus}, ${lesson}, 0.000, ${JSON.stringify(evidence)}::jsonb, 'candidate')
       ON CONFLICT (observation_id) DO NOTHING
       RETURNING id
     `;
