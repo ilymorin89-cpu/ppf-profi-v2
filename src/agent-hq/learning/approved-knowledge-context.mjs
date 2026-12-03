@@ -13,13 +13,13 @@ export async function loadApprovedKnowledgeSnapshot({ sql, limit = MAX_ENTRIES }
     throw new Error("knowledge context limit must be an integer between 1 and " + MAX_LIMIT);
   }
 
-  const [identity] = await sql\`SELECT public.agent_role_for_session() AS role\`;
+  const [identity] = await sql`SELECT public.agent_role_for_session() AS role`;
   if (!identity?.role) throw new Error("authenticated worker role could not be established");
 
-  const rows = await sql\`
+  const rows = await sql`
     SELECT entry_id,scope,title,content,version,valid_from,valid_until
-    FROM public.agent_learning_context(\${limit})
-  \`;
+    FROM public.agent_learning_context(${limit})
+  `;
   const entries = [];
   let used = 0;
   for (const row of rows.slice(0, limit)) {
