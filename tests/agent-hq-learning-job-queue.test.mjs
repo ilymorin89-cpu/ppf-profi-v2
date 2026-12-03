@@ -47,8 +47,12 @@ test("lease heartbeat, completion and failure are owner-bound", async () => {
   await completeLearningJob({ sql, jobId: 3, workerId: "worker-a", result: { records: 1 } });
   await failLearningJob({ sql, jobId: 3, workerId: "worker-a", error: "temporary" });
   for (const call of calls) {
-    assert.match(call.query, /lease_owner=\$\{worker\}/);
+    // postgres.js binds template values separately; assert SQL predicates and
+    // verify the owner/job identifiers are present in the bound values.
+    assert.match(call.query, /lease_owner=/);
     assert.match(call.query, /lease_until > now/);
+    assert.ok(call.values.includes("worker-a"), "worker identity must be bound");
+    assert.ok(call.values.includes(3), "job ID must be bound");
   }
   assert.match(calls[2].query, /power\(2/);
 });
