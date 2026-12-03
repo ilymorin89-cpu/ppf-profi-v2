@@ -178,6 +178,9 @@ jobs:
           node --check scripts/agent-hq-learning.mjs
           node --check src/agent-hq/learning/learning-core.mjs
           node --check src/agent-hq/learning/learning-collector.mjs
+          node --check src/agent-hq/learning/learning-job-queue.mjs
+          node --check tests/agent-hq-learning-job-queue.test.mjs
+          node --test tests/agent-hq-learning-job-queue.test.mjs
           node --check src/agent-hq/learning/approved-knowledge-context.mjs
           node --check src/agent-hq/learning/learning-reviewer.mjs
           node --check scripts/agent-hq-learning-review.mjs
