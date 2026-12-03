@@ -41,7 +41,9 @@ export function createLearningCenterHandlers({ sql, loadOutcomeInput, loadExperi
       const payload = object(job.payload, "evaluate_outcome payload");
       const taskId = positiveId(payload.taskId, "payload.taskId");
       const artifactId = positiveId(payload.artifactId, "payload.artifactId");
-      const input = object(await loadOutcomeInput({ taskId, artifactId, targetRole: job.targetRole }), "loaded outcome input");
+      const approvedEntryId = positiveId(payload.approvedEntryId, "payload.approvedEntryId");
+      const approvedVersion = positiveId(payload.approvedVersion, "payload.approvedVersion");
+      const input = object(await loadOutcomeInput({ taskId, artifactId, targetRole: job.targetRole, approvedEntryId, approvedVersion }), "loaded outcome input");
       if (Number(input.taskId) !== taskId || Number(input.artifactId) !== artifactId) {
         throw new Error("loaded outcome input does not match queued task/artifact IDs");
       }

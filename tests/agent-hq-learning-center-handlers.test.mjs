@@ -39,7 +39,7 @@ function outcomeSql() {
 test("real allowlisted evaluate_outcome handler persists provenance-backed observation and candidate before queue completion", async () => {
   const claimed = {
     id: 201, job_type: "evaluate_outcome", target_role: "seo",
-    payload: { taskId: 21, artifactId: 34 }, attempts: 1, max_attempts: 3,
+    payload: { taskId: 21, artifactId: 34, approvedEntryId: 8, approvedVersion: 2 }, attempts: 1, max_attempts: 3,
     idempotency_key: "outcome:21:34"
   };
   const q = queueSql({ claimed });
@@ -69,7 +69,7 @@ test("real allowlisted evaluate_outcome handler persists provenance-backed obser
 test("handler fails closed on payload identity mismatch and cannot mark queue job done", async () => {
   const claimed = {
     id: 202, job_type: "evaluate_outcome", target_role: "seo",
-    payload: { taskId: 21, artifactId: 34 }, attempts: 1, max_attempts: 2,
+    payload: { taskId: 21, artifactId: 34, approvedEntryId: 8, approvedVersion: 2 }, attempts: 1, max_attempts: 2,
     idempotency_key: "outcome:mismatch"
   };
   const q = queueSql({ claimed });

@@ -13,6 +13,9 @@ function fakeSql({ responses = [] } = {}) {
     return responses.shift() || [];
   };
   sql.begin = callback => callback(sql);
+  // postgres.js sql.json() marks values for JSON serialization rather than
+  // binding a plain JS string that PostgreSQL would cast as a JSON scalar.
+  sql.json = value => ({ __jsonValue: value });
   return { sql, calls };
 }
 
@@ -24,6 +27,7 @@ test("enqueue validates payload and type, and uses unique idempotency key withou
   });
   assert.equal(result.created, true);
   assert.match(calls[0].query, /ON CONFLICT \(idempotency_key\) DO NOTHING/);
+  assert.ok(calls[0].values.some(v => v?.__jsonValue?.artifactId === 7), "payload must use JSON serialization binding");
   await assert.rejects(() => enqueueLearningJob({ sql, jobType: "arbitrary", idempotencyKey: "bad" }), /unsupported/);
   await assert.rejects(() => enqueueLearningJob({ sql, jobType: "collect_artifact", idempotencyKey: "bad", payload: [] }), /plain object/);
 });
@@ -45,6 +49,7 @@ test("lease heartbeat, completion and failure are owner-bound", async () => {
   ] });
   await heartbeatLearningJob({ sql, jobId: 3, workerId: "worker-a" });
   await completeLearningJob({ sql, jobId: 3, workerId: "worker-a", result: { records: 1 } });
+  assert.ok(calls[1].values.some(v => v?.__jsonValue?.result?.records === 1), "completion result must use JSON serialization binding");
   await failLearningJob({ sql, jobId: 3, workerId: "worker-a", error: "temporary" });
   for (const call of calls) {
     // postgres.js binds template values separately; assert SQL predicates and
