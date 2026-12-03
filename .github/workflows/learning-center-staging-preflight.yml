@@ -1,0 +1,89 @@
+name: Learning Center remote staging preflight
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_staging_read:
+        description: "Type YES to authorize a read-only approved-memory metadata check"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: learning-center-staging-preflight
+  cancel-in-progress: false
+
+jobs:
+  staging-preflight:
+    if: ${{ inputs.confirm_staging_read == 'YES' }}
+    runs-on: [self-hosted, linux, agent-hq-staging]
+    environment: learning-center-staging-read
+    timeout-minutes: 5
+    steps:
+      - name: Checkout pinned workflow revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Verify read-only staging identity and approved-memory retrieval
+        env:
+          LC_BENCHMARK_ROLE_DATABASE_URL: ${{ secrets.LC_BENCHMARK_ROLE_DATABASE_URL }}
+          LC_BENCHMARK_ROLE: seo
+        run: |
+          node --input-type=module <<'NODE'
+          import postgres from "postgres";
+          import { createHash } from "node:crypto";
+
+          const urlText = process.env.LC_BENCHMARK_ROLE_DATABASE_URL;
+          const expectedRole = process.env.LC_BENCHMARK_ROLE;
+          if (!urlText || !expectedRole) throw new Error("Missing environment-scoped role connection.");
+          const url = new URL(urlText);
+          if (!["postgres:", "postgresql:"].includes(url.protocol) || url.pathname !== "/agent_hq_staging") {
+            throw new Error("Refusing connection: expected PostgreSQL database agent_hq_staging.");
+          }
+
+          const sql = postgres(urlText, { max: 1, connect_timeout: 8, idle_timeout: 5 });
+          try {
+            const report = await sql.begin(async tx => {
+              await tx.unsafe("SET TRANSACTION READ ONLY");
+              const [identity] = await tx.unsafe(
+                "SELECT current_database() AS database_name, public.agent_role_for_session() AS role"
+              );
+              if (identity.database_name !== "agent_hq_staging" || identity.role !== expectedRole) {
+                throw new Error("Staging database or authenticated worker-role mismatch.");
+              }
+              const rows = await tx`SELECT entry_id, scope, version, content
+                FROM public.agent_learning_context(6)`;
+              const hash = createHash("sha256");
+              for (const row of rows) {
+                hash.update(JSON.stringify({
+                  id: String(row.entry_id),
+                  scope: String(row.scope),
+                  version: Number(row.version),
+                  contentSha256: createHash("sha256").update(String(row.content || "")).digest("hex")
+                }) + "\n");
+              }
+              return {
+                status: "STAGING_ROLE_AND_APPROVED_MEMORY_OK",
+                database: identity.database_name,
+                role: identity.role,
+                approvedEntryCount: rows.length,
+                metadataDigest: hash.digest("hex"),
+                contentExported: false,
+                databaseWrites: 0,
+                modelCalls: 0
+              };
+            });
+            console.log(JSON.stringify(report, null, 2));
+          } finally {
+            await sql.end({ timeout: 5 });
+          }
+          NODE
