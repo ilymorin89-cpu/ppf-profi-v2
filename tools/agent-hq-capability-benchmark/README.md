@@ -119,8 +119,18 @@ The runner is intentionally separate from GitHub Actions and must be started man
 
 - AGENT_HQ_TEST_DATABASE_URL: local admin connection as agent_test to agent_hq_test.
 - AGENT_HQ_ROLE_TEST_URL_<ROLE> for each of the 19 roles, for example AGENT_HQ_ROLE_TEST_URL_QA_SECURITY; each connection must authenticate as agent_<role> and map to the same isolated database.
-- OPENAI_API_KEY and AGENT_MODEL: the real provider key and model label.
+- Live execution only: `OPENAI_API_KEY` and `AGENT_MODEL`, the real provider key and model label.
 - Agent budget must already be enabled with positive daily, monthly and per-run caps. The runner does not enable or raise them.
+
+### No-spend preflight (run this first)
+
+Validate the local disposable database and all 19 role LOGINs without calling a model:
+
+    npm run agent-hq:capability:run -- --preflight-only
+
+This mode requires `AGENT_HQ_TEST_DATABASE_URL` and all 19 `AGENT_HQ_ROLE_TEST_URL_<ROLE>` variables. It verifies the loopback host, the `agent_hq_test` database, the `agent_test` admin login, every role LOGIN-to-role mapping, enabled positive budget caps, zero active/unknown reservations and an empty active task queue.
+
+Preflight does **not** require `OPENAI_API_KEY` or `AGENT_MODEL`. It exits before task insertion and does not create queue tasks, runs, artifacts or a report. It makes no provider calls and incurs no model charges. Success prints `PREFLIGHT_OK`, the 19 verified role identities and the configured budget caps. Do not proceed to live execution unless this check succeeds and the owner has separately approved the provider-call budget.
 
 ### Manual live run
 
