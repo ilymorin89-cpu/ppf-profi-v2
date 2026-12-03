@@ -5,7 +5,7 @@
  * Never runs in CI and never reads/writes a database.
  */
 import { readFile, writeFile } from "node:fs/promises";
-import { randomInt } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
 export function validateRunnerConfig(env = process.env) {
@@ -27,12 +27,26 @@ export function validatePromptPack(pack) {
     throw new Error("Expected approved-memory prompt pack for agent_hq_staging; refusing other input.");
   }
   if (!Array.isArray(pack.tasks) || pack.tasks.length < 1 || pack.tasks.length > 2) throw new Error("Paid pilot accepts only 1–2 task pairs (maximum 4 API calls).");
+  if (typeof pack.role !== "string" || !pack.role.trim() || !pack.memorySnapshot || !Array.isArray(pack.memorySnapshot.entries)) throw new Error("Prompt pack must include role and approved-memory snapshot provenance.");
+  const approvedIds = new Set();
+  for (const entry of pack.memorySnapshot.entries) {
+    if (!entry?.entryId || !Number.isInteger(entry.version) || !/^[a-f0-9]{64}$/.test(entry.contentSha256) || !["global","role"].includes(entry.scope)) throw new Error("Invalid approved-memory snapshot entry.");
+    approvedIds.add(JSON.stringify({entryId:entry.entryId,version:entry.version,scope:entry.scope,contentSha256:entry.contentSha256}));
+  }
   const ids = new Set();
   for (const pair of pack.tasks) {
-    if (!pair?.pairId || ids.has(pair.pairId) || !pair.prompts?.baseline?.input || !pair.prompts?.treatment?.input) throw new Error("Invalid or duplicate paired prompt.");
+    if (!pair?.pairId || ids.has(pair.pairId) || pair.role !== pack.role || !/^[a-f0-9]{64}$/.test(pair.taskSha256||"") || !pair.prompts?.baseline?.input || !pair.prompts?.treatment?.input) throw new Error("Invalid, role-mismatched, or duplicate paired prompt.");
     ids.add(pair.pairId);
+    for (const arm of ["baseline","treatment"]) {
+      const prompt = pair.prompts[arm];
+      const actualHash = createHash("sha256").update(prompt.input).digest("hex");
+      if (prompt.sha256 !== actualHash) throw new Error("Prompt integrity hash mismatch.");
+    }
     if (pair.prompts.baseline.memoryEntryIds?.length) throw new Error("Baseline must have zero memory entries.");
     if (!Array.isArray(pair.prompts.treatment.memoryEntryIds)) throw new Error("Treatment memory provenance is missing.");
+    for (const memoryRef of pair.prompts.treatment.memoryEntryIds) {
+      if (!approvedIds.has(JSON.stringify(memoryRef))) throw new Error("Treatment references memory absent from the approved snapshot.");
+    }
     if (pair.prompts.baseline.input.includes(pair.prompts.treatment.input)) throw new Error("Baseline contains treatment prompt.");
   }
   return pack.tasks;
