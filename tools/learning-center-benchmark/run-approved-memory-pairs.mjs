@@ -103,8 +103,9 @@ async function main() {
       if (trackedCost > config.cap) throw new Error("Reported spend exceeded cap; stopping immediately.");
       const keyRecord=sealedKey.find(x=>x.pairId===pairId);
       keyRecord.memoryUse[arm]=Array.isArray(parsed.usedMemoryEntryIds)?parsed.usedMemoryEntryIds:[];
+      keyRecord.metrics[arm]={inputTokens:usage.input_tokens||null,outputTokens:usage.output_tokens||null,costUsd:Number(cost.toFixed(8)),responseId:data.id||null};
       delete parsed.usedMemoryEntryIds;
-      blindResponses.push({pairId,arm,response:parsed,measured:{inputTokens:usage.input_tokens||null,outputTokens:usage.output_tokens||null,costUsd:Number(cost.toFixed(8)),responseId:data.id||null}});
+      blindResponses.push({pairId,arm,response:parsed});
   }
   const responseArtifact={benchmark:pack.benchmark,mode:"paid_blind_paired_pilot_not_scored",model:config.model,promptPackRole:pack.role,pairCount:pairs.length,apiCalls:maxCalls,trackedCostUsd:Number(trackedCost.toFixed(8)),costCapUsd:config.cap,responses:blindResponses,limitations:["Small pilot only; no efficacy conclusion until sealed scoring and review.","No database, production, website, or customer data accessed by this runner."]};
   await writeFile(process.env.LC_APPROVED_MEMORY_OUTPUT,JSON.stringify(responseArtifact,null,2)+"\n",{flag:"wx",mode:0o600});
