@@ -5,7 +5,8 @@ import { validateRunnerConfig, validatePromptPack, makeBlindAssignments, estimat
 import { createHash } from "node:crypto";
 const entry={entryId:"e1",version:1,scope:"global",contentSha256:"a".repeat(64)};
 const baselineInput="task prompt without memory", treatmentInput="task prompt plus approved memory";
-const task={title:"frozen",objective:"same objective",expected_output:"evidence-backed"};\nconst pair={pairId:"pair-1",role:"seo",task,taskSha256:createHash("sha256").update(JSON.stringify(task)).digest("hex"),prompts:{baseline:{input:baselineInput,sha256:createHash("sha256").update(baselineInput).digest("hex"),memoryEntryIds:[]},treatment:{input:treatmentInput,sha256:createHash("sha256").update(treatmentInput).digest("hex"),memoryEntryIds:[entry]}}};
+const task={title:"frozen",objective:"same objective",expected_output:"evidence-backed"};
+const pair={pairId:"pair-1",role:"seo",task,taskSha256:createHash("sha256").update(JSON.stringify(task)).digest("hex"),prompts:{baseline:{input:baselineInput,sha256:createHash("sha256").update(baselineInput).digest("hex"),memoryEntryIds:[]},treatment:{input:treatmentInput,sha256:createHash("sha256").update(treatmentInput).digest("hex"),memoryEntryIds:[entry]}}};
 const pack={benchmark:"PPF_PROFI_APPROVED_MEMORY_BLIND_PAIR_V1",mode:"read_only_staging_prompt_pack_only_no_model_calls",database:"agent_hq_staging",role:"seo",sourceManifestSha256:"d".repeat(64),builderVersion:"approved-memory-pair-v1",memorySnapshot:{entries:[entry]},tasks:[pair]};
 
 test("runner requires explicit paid opt-in and hard cap",()=>{
@@ -18,7 +19,9 @@ test("runner requires explicit paid opt-in and hard cap",()=>{
 
 test("only verified staging packs and up to two task pairs accepted",()=>{
  assert.equal(validatePromptPack(pack).length,1);
- assert.throws(()=>validatePromptPack({...pack,database:"production"}),/agent_hq_staging/);\n assert.throws(()=>validatePromptPack({...pack,tasks:[{...pair,task:{...task,objective:"tampered"}}]}),/Invalid, role-mismatched/);\n assert.throws(()=>validatePromptPack({...pack,sourceManifestSha256:"bad"}),/frozen manifest hash/);
+ assert.throws(()=>validatePromptPack({...pack,database:"production"}),/agent_hq_staging/);
+ assert.throws(()=>validatePromptPack({...pack,tasks:[{...pair,task:{...task,objective:"tampered"}}]}),/Invalid, role-mismatched/);
+ assert.throws(()=>validatePromptPack({...pack,sourceManifestSha256:"bad"}),/frozen manifest hash/);
  assert.throws(()=>validatePromptPack({...pack,tasks:[{...pair,prompts:{...pair.prompts,treatment:{...pair.prompts.treatment,sha256:"c".repeat(64)}}}]}),/integrity hash/);
  assert.throws(()=>validatePromptPack({...pack,memorySnapshot:{entries:[]}}),/absent from the approved snapshot/);
  assert.throws(()=>validatePromptPack({...pack,tasks:[pair,{...pair,pairId:"pair-2"}, {...pair,pairId:"pair-3"}]}),/1–2 task pairs/);
