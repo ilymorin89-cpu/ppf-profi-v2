@@ -190,7 +190,8 @@ jobs:
           node --check tools/learning-center-benchmark/engine.mjs
           node --check tools/learning-center-benchmark/cli.mjs
           node --check tools/learning-center-benchmark/paid-smoke.mjs
-          node --test tools/learning-center-benchmark/engine.test.mjs
+          node --check tools/learning-center-benchmark/run-approved-memory-pairs.mjs
+          node --test tools/learning-center-benchmark/engine.test.mjs tools/learning-center-benchmark/approved-memory-pair.test.mjs tools/learning-center-benchmark/run-approved-memory-pairs.test.mjs
       - name: Run PostgreSQL integration tests
         run: npm run agent-hq:test
       - name: Run deterministic isolated role smoke checks against disposable PostgreSQL
