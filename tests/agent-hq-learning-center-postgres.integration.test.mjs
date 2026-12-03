@@ -50,7 +50,7 @@ test("isolated PostgreSQL: queued outcome job loads trusted rows, persists obser
     jobId = Number(queued.job.id);
     const runtime = createLearningCenterRuntime({ sql, workerId: "isolated-ci-learning-worker" });
     const result = await runtime.runOnce();
-    assert.equal(result.state, "done");
+    assert.equal(result.state, "done", "runtime handler failed: " + (result.error || result.reason || "unknown error"));
     assert.equal(result.jobType, "evaluate_outcome");
 
     const [job] = await sql`SELECT status, payload FROM public.agent_learning_jobs WHERE id=${jobId}`;
