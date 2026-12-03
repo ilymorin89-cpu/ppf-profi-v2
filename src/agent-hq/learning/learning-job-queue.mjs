@@ -44,7 +44,7 @@ export async function enqueueLearningJob({ sql, jobType, targetRole = null, payl
     const [row] = await tx`
       INSERT INTO agent_learning_jobs
         (job_type, target_role, payload, idempotency_key, max_attempts, run_after)
-      VALUES (${type}, ${role}, ${JSON.stringify(body)}::jsonb, ${key}, ${attempts},
+      VALUES (${type}, ${role}, ${sql.json(body)}, ${key}, ${attempts},
               COALESCE(${runAfter}::timestamptz, now()))
       ON CONFLICT (idempotency_key) DO NOTHING
       RETURNING id, status, attempts, max_attempts, run_after
@@ -115,7 +115,7 @@ export async function completeLearningJob({ sql, jobId, workerId, result = {} } 
   const body = objectPayload(result);
   const [row] = await sql`
     UPDATE agent_learning_jobs
-    SET status='done', payload=payload || ${JSON.stringify({ result: body })}::jsonb,
+    SET status='done', payload=payload || ${sql.json({ result: body })},
         lease_owner=NULL, lease_until=NULL, completed_at=now(), updated_at=now()
     WHERE id=${id} AND status='running' AND lease_owner=${worker} AND lease_until > now()
     RETURNING id, status, completed_at
