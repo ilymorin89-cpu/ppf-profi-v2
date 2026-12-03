@@ -21,7 +21,7 @@ export function validateRunnerConfig(env = process.env) {
   if (![inputRate,outputRate].every(Number.isFinite) || inputRate < 0 || outputRate < 0) throw new Error("Invalid operator-supplied model prices.");
   const outputPaths=[env.LC_APPROVED_MEMORY_OUTPUT,env.LC_APPROVED_MEMORY_KEY_OUTPUT,env.LC_APPROVED_MEMORY_COMPLETE_OUTPUT];
   if (new Set(outputPaths).size !== outputPaths.length) throw new Error("Blind response, sealed key, and completion-marker paths must all differ.");
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(env.OPENAI_PRICING_AS_OF)) throw new Error("OPENAI_PRICING_AS_OF must be YYYY-MM-DD.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(env.OPENAI_PRICING_AS_OF)) throw new Error("OPENAI_PRICING_AS_OF must be YYYY-MM-DD.");
   return {base:base.toString().replace(/\/$/,""),cap,inputRate,outputRate,model:env.OPENAI_MODEL,pricingSource:env.OPENAI_PRICING_SOURCE,pricingAsOf:env.OPENAI_PRICING_AS_OF};
 }
 
@@ -125,7 +125,7 @@ async function main() {
       delete parsed.usedMemoryEntryIds;
       blindResponses.push({pairId,arm,response:parsed});
   }
-  const responseArtifact={benchmark:pack.benchmark,mode:"paid_blind_paired_pilot_not_scored",model:config.model,pricing:{source:config.pricingSource,asOf:config.pricingAsOf,inputUsdPer1M:config.inputRate,outputUsdPer1M:config.outputRate},promptPackRole:pack.role,pairCount:pairs.length,apiCalls:maxCalls,trackedCostUsd:Number(trackedCost.toFixed(8)),costCapUsd:config.cap,responses:blindResponses,limitations:["Small pilot only; no efficacy conclusion until sealed scoring and review.","No database, production, website, or customer data accessed by this runner."]};
+  const responseArtifact={benchmark:pack.benchmark,mode:"paid_blind_paired_pilot_not_scored",model:config.model,pricing:{source:config.pricingSource,asOf:config.pricingAsOf,inputUsdPer1M:config.inputRate,outputUsdPer1M:config.outputRate},promptPackRole:pack.role,pairCount:pairs.length,apiCalls:maxCalls,trackedCostUsd:Number(trackedCost.toFixed(8)),costCapUsd:config.cap,costCapMeaning:"preflight estimate and stop threshold; not a guarantee of final provider billing",sourceManifestSha256:pack.sourceManifestSha256,builderVersion:pack.builderVersion,responses:blindResponses,limitations:["Small pilot only; no efficacy conclusion until sealed scoring and review.","No database, production, website, or customer data accessed by this runner."]};
   await writeFile(process.env.LC_APPROVED_MEMORY_OUTPUT,JSON.stringify(responseArtifact,null,2)+"\n",{flag:"wx",mode:0o600});
   await writeFile(process.env.LC_APPROVED_MEMORY_KEY_OUTPUT,JSON.stringify({sealed:true,assignments:sealedKey,memorySnapshot:pack.memorySnapshot},null,2)+"\n",{flag:"wx",mode:0o600});
   console.log(JSON.stringify({status:"RESPONSES_SAVED_BLIND",output:process.env.LC_APPROVED_MEMORY_OUTPUT,sealedKey:process.env.LC_APPROVED_MEMORY_KEY_OUTPUT,pairs:pairs.length,requests:maxCalls,costUsd:responseArtifact.trackedCostUsd,capUsd:config.cap,capType:"preflight estimate; not guaranteed provider billing ceiling",completeMarker:process.env.LC_APPROVED_MEMORY_COMPLETE_OUTPUT,scoreStatus:"NOT_SCORED"},null,2));
