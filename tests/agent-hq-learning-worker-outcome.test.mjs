@@ -7,7 +7,9 @@ import { loadApprovedKnowledgeContext } from "../src/agent-hq/learning/approved-
 test("worker's shared prompt receives authenticated approved memory as reference data", async () => {
   const memory = "SEO: include the exact primary query and calculate title length.";
   const sql = async strings => {
-    assert.match(strings.join(" "), /agent_learning_context/);
+    const query = strings.join(" ");
+    if (query.includes("agent_role_for_session")) return [{ role: "seo" }];
+    assert.match(query, /agent_learning_context/);
     return [{ entry_id: 77, scope: "role", title: "SEO measurable rule", content: memory, version: 3, valid_from: new Date(), valid_until: null }];
   };
   const context = await loadApprovedKnowledgeContext({ sql, limit: 1 });
