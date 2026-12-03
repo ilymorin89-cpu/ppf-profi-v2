@@ -6,6 +6,7 @@
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { randomInt } from "node:crypto";
+import { pathToFileURL } from "node:url";
 
 export function validateRunnerConfig(env = process.env) {
   const required = ["OPENAI_API_KEY","OPENAI_MODEL","OPENAI_INPUT_PRICE_PER_1M","OPENAI_OUTPUT_PRICE_PER_1M","LC_APPROVED_MEMORY_PROMPT_PACK","LC_APPROVED_MEMORY_OUTPUT","LC_APPROVED_MEMORY_KEY_OUTPUT"];
@@ -70,7 +71,7 @@ const responseSchema = {
 
 async function main() {
   const config = validateRunnerConfig();
-  const pack = JSON.parse(await readFile(configEnvPath(process.env.LC_APPROVED_MEMORY_PROMPT_PACK),"utf8"));
+  const pack = JSON.parse(await readFile(process.env.LC_APPROVED_MEMORY_PROMPT_PACK,"utf8"));
   const pairs = validatePromptPack(pack);
   const assignments = makeBlindAssignments(pairs);
   const maxOutputTokens = 500, maxCalls = pairs.length * 2;
@@ -109,8 +110,6 @@ async function main() {
   await writeFile(process.env.LC_APPROVED_MEMORY_KEY_OUTPUT,JSON.stringify({sealed:true,assignments:sealedKey,memorySnapshot:pack.memorySnapshot},null,2)+"\n",{flag:"wx",mode:0o600});
   console.log(JSON.stringify({status:"RESPONSES_SAVED_BLIND",output:process.env.LC_APPROVED_MEMORY_OUTPUT,sealedKey:process.env.LC_APPROVED_MEMORY_KEY_OUTPUT,pairs:pairs.length,requests:maxCalls,costUsd:responseArtifact.trackedCostUsd,capUsd:config.cap,scoreStatus:"NOT_SCORED"},null,2));
 }
-function configEnvPath(path) { return path; }
-
-if (import.meta.url === new URL(process.argv[1],"file://"+process.cwd()+"/").href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(error=>{console.error(error.message);process.exitCode=1;});
 }
