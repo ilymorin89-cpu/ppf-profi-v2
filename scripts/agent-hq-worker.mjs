@@ -422,8 +422,11 @@ async function runTask(task) {
     await sql.begin(async tx => {
       const [owned] = await tx`SELECT public.agent_task_transition(${task.id},${workerId},'complete',${run.reservationId}) AS status`;
       if (!owned?.status) throw new Error("Lease lost before completion; result not committed");
+      const runtimeEvidence = testStubMode && testInputAssertionsChecked
+        ? [{ type: "test_runtime_prompt_assertion", assertion: "required_prompt_context_present_before_fixture_response" }]
+        : [];
       await tx`INSERT INTO agent_artifacts (task_id,created_by,artifact_type,title,content,evidence)
-        VALUES (${task.id},${role},'result',${task.title},${result},'[]'::jsonb)`;
+        VALUES (${task.id},${role},'result',${task.title},${result},${JSON.stringify(runtimeEvidence)}::jsonb)`;
       await tx`SELECT * FROM public.agent_insert_own_message(
         ${task.id},${randomUUID()},${role},'coordinator','result',${result.slice(0,8000)},${randomUUID()}
       )`;
