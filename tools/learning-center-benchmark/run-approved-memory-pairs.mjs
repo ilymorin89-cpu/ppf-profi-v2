@@ -75,18 +75,17 @@ async function main() {
   const pairs = validatePromptPack(pack);
   const assignments = makeBlindAssignments(pairs);
   const maxOutputTokens = 500, maxCalls = pairs.length * 2;
-  const prompts = assignments.flatMap(x => [x.X,x.Y]);
-  const estimate = prompts.reduce((s,p)=>s+estimateReserve(p,config.inputRate,config.outputRate,maxOutputTokens),0);
+  const calls = assignments.flatMap(x => ["X","Y"].map(arm=>({pairId:x.pairId,arm,prompt:x[arm]})));
+  const reserves = calls.map(call=>estimateReserve(call.prompt,config.inputRate,config.outputRate,maxOutputTokens));
+  const estimate = reserves.reduce((s,n)=>s+n,0);
   if (estimate > config.cap) throw new Error("Conservative preflight estimate $"+estimate.toFixed(4)+" exceeds cap $"+config.cap.toFixed(4)+"; no request sent.");
 
   let trackedCost = 0;
-  const blindResponses = [], sealedKey = [];
-  for (const assignment of assignments) {
-    sealedKey.push({pairId:assignment.pairId,X:assignment.sealed.X,Y:assignment.sealed.Y});
-    for (const arm of ["X","Y"]) {
-      const prompt = assignment[arm];
-      const reserve = estimateReserve(prompt,config.inputRate,config.outputRate,maxOutputTokens);
-      if (trackedCost + reserve > config.cap) throw new Error("Per-request reserve exceeds remaining cap; stopping before request.");
+  const blindResponses = [], sealedKey = assignments.map(assignment=>({pairId:assignment.pairId,X:assignment.sealed.X,Y:assignment.sealed.Y,memoryUse:{}}));
+  for (let callIndex=0;callIndex<calls.length;callIndex++) {
+      const {pairId,arm,prompt}=calls[callIndex];
+      const remainingReserve=reserves.slice(callIndex).reduce((sum,n)=>sum+n,0);
+      if (trackedCost + remainingReserve > config.cap) throw new Error("Remaining conservative reserve exceeds cap; stopping before request.");
       const res = await fetch(config.base+"/responses",{
         method:"POST",
         headers:{Authorization:"Bearer "+process.env.OPENAI_API_KEY,"Content-Type":"application/json"},
@@ -102,8 +101,10 @@ async function main() {
       const cost = ((Number(usage.input_tokens||0)*config.inputRate)+(Number(usage.output_tokens||0)*config.outputRate))/1e6;
       trackedCost += cost;
       if (trackedCost > config.cap) throw new Error("Reported spend exceeded cap; stopping immediately.");
-      blindResponses.push({pairId:assignment.pairId,arm,response:parsed,measured:{inputTokens:usage.input_tokens||null,outputTokens:usage.output_tokens||null,costUsd:Number(cost.toFixed(8)),responseId:data.id||null}});
-    }
+      const keyRecord=sealedKey.find(x=>x.pairId===pairId);
+      keyRecord.memoryUse[arm]=Array.isArray(parsed.usedMemoryEntryIds)?parsed.usedMemoryEntryIds:[];
+      delete parsed.usedMemoryEntryIds;
+      blindResponses.push({pairId,arm,response:parsed,measured:{inputTokens:usage.input_tokens||null,outputTokens:usage.output_tokens||null,costUsd:Number(cost.toFixed(8)),responseId:data.id||null}});
   }
   const responseArtifact={benchmark:pack.benchmark,mode:"paid_blind_paired_pilot_not_scored",model:config.model,promptPackRole:pack.role,pairCount:pairs.length,apiCalls:maxCalls,trackedCostUsd:Number(trackedCost.toFixed(8)),costCapUsd:config.cap,responses:blindResponses,limitations:["Small pilot only; no efficacy conclusion until sealed scoring and review.","No database, production, website, or customer data accessed by this runner."]};
   await writeFile(process.env.LC_APPROVED_MEMORY_OUTPUT,JSON.stringify(responseArtifact,null,2)+"\n",{flag:"wx",mode:0o600});
