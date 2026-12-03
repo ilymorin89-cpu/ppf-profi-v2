@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import postgres from "postgres";
+import { evaluateLessonOutcome } from "../src/agent-hq/learning/lesson-outcome-evaluator.mjs";
 
 const url = process.env.AGENT_HQ_TEST_DATABASE_URL;
 const marker = process.env.AGENT_HQ_TEST_MARKER || "agent_hq_19role_e2e";
@@ -69,6 +70,51 @@ try {
     JOIN agent_tasks t ON t.id=r.task_id
     WHERE t.created_by=${marker} AND r.state IN ('active','unknown')`;
   assert.equal(open.count, 0, "No active/unknown reservation may remain after the test");
+
+  // Runtime Learning Center proof: the actual SEO worker's test provider was
+  // gated on the approved memory token being present in its request input.
+  // Evaluate the worker-persisted artifact, not a synthetic string in a unit test.
+  const [runtimeProbe] = await sql`
+    SELECT t.id AS task_id, a.id AS artifact_id, a.content, a.evidence
+    FROM agent_tasks t
+    JOIN agent_artifacts a ON a.task_id=t.id AND a.created_by='seo' AND a.artifact_type='result'
+    WHERE t.created_by=${marker} AND t.assigned_role='seo'
+    ORDER BY a.created_at DESC LIMIT 1
+  `;
+  assert.ok(runtimeProbe, "SEO worker must persist its real test-runtime artifact");
+  const [approvedMemory] = await sql`
+    SELECT id,version,agent_role,title
+    FROM public.agent_knowledge_entries
+    WHERE title='CI runtime memory injection probe' AND status='approved'
+      AND scope='role' AND agent_role='seo'
+    ORDER BY id DESC LIMIT 1
+  `;
+  assert.ok(approvedMemory, "approved role-scoped SEO memory fixture must exist");
+  const runtimePromptAssertion = Array.isArray(runtimeProbe.evidence) &&
+    runtimeProbe.evidence.some(item => item.type === "test_runtime_prompt_assertion" &&
+      item.assertion === "required_prompt_context_present_before_fixture_response");
+  const artifactText = String(runtimeProbe.content || "");
+  const outcome = evaluateLessonOutcome({
+    taskId: Number(runtimeProbe.task_id),
+    artifactId: Number(runtimeProbe.artifact_id),
+    approvedEntry: { entryId: Number(approvedMemory.id), version: Number(approvedMemory.version), role: approvedMemory.agent_role },
+    checks: [
+      {
+        name: "approved memory token reached worker request input",
+        pass: runtimePromptAssertion,
+        evidence: "Persisted test-runtime assertion: " + JSON.stringify(runtimeProbe.evidence)
+      },
+      {
+        name: "worker artifact contains the observable outcome marker",
+        pass: artifactText.includes("LEARNING_RUNTIME_OUTCOME_PROBE_185"),
+        evidence: "Actual persisted worker artifact excerpt: " + artifactText.slice(0, 1000)
+      }
+    ]
+  });
+  assert.equal(outcome.status, "success", "runtime Learning Center evidence evaluation must PASS");
+  assert.equal(outcome.value, 1, "both observed runtime checks must pass");
+  console.log(JSON.stringify({ result: "PASS", test: "learning-center-runtime-memory-and-outcome", outcome }, null, 2));
+
   console.log(JSON.stringify({
     result: "PASS",
     test: "all-19-worker-container-no-spend",
