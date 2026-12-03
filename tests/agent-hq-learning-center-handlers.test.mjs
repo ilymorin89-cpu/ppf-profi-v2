@@ -10,6 +10,7 @@ function queueSql({ claimed }) {
     calls.push({ query, values });
     if (query.includes("WITH candidate AS")) return [claimed];
     if (query.includes("SET status='done'")) return [{ id: claimed.id, status: "done" }];
+    if (query.includes("SET status=CASE")) return [{ id: claimed.id, status: "queued", attempts: claimed.attempts }];
     return [];
   };
   sql.begin = callback => callback(sql);
