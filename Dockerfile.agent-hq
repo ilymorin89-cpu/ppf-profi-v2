@@ -9,8 +9,9 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY scripts ./scripts
 COPY drizzle ./drizzle
 COPY src/server ./src/server
-COPY src/agent-hq/learning/agent-hq-training-curriculum.mjs ./src/agent-hq/learning/agent-hq-training-curriculum.mjs
-COPY src/agent-hq/learning/approved-knowledge-context.mjs ./src/agent-hq/learning/approved-knowledge-context.mjs
+# Keep the entire learning module in the runtime image. Worker imports and
+# downstream Learning Center modules must not depend on an incomplete file list.
+COPY src/agent-hq/learning ./src/agent-hq/learning
 
 EXPOSE 8080
 CMD ["node", "scripts/agent-hq-health.mjs"]
