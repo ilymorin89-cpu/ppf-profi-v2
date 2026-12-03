@@ -81,7 +81,7 @@ async function main() {
   if (estimate > config.cap) throw new Error("Conservative preflight estimate $"+estimate.toFixed(4)+" exceeds cap $"+config.cap.toFixed(4)+"; no request sent.");
 
   let trackedCost = 0;
-  const blindResponses = [], sealedKey = assignments.map(assignment=>({pairId:assignment.pairId,X:assignment.sealed.X,Y:assignment.sealed.Y,memoryUse:{}}));
+  const blindResponses = [], sealedKey = assignments.map(assignment=>({pairId:assignment.pairId,X:assignment.sealed.X,Y:assignment.sealed.Y,memoryUse:{},metrics:{}}));
   for (let callIndex=0;callIndex<calls.length;callIndex++) {
       const {pairId,arm,prompt}=calls[callIndex];
       const remainingReserve=reserves.slice(callIndex).reduce((sum,n)=>sum+n,0);
