@@ -90,8 +90,16 @@ try {
     ORDER BY id DESC LIMIT 1
   `;
   assert.ok(approvedMemory, "approved role-scoped SEO memory fixture must exist");
-  const runtimePromptAssertion = Array.isArray(runtimeProbe.evidence) &&
-    runtimeProbe.evidence.some(item => item.type === "test_runtime_prompt_assertion" &&
+  // postgres.js may expose a JSONB column as a parsed value or as serialized
+  // JSON depending on connection/type configuration. Normalize both forms
+  // before validating the persisted worker-side prompt assertion.
+  let persistedEvidence = runtimeProbe.evidence;
+  if (typeof persistedEvidence === "string") {
+    try { persistedEvidence = JSON.parse(persistedEvidence); }
+    catch { persistedEvidence = null; }
+  }
+  const runtimePromptAssertion = Array.isArray(persistedEvidence) &&
+    persistedEvidence.some(item => item?.type === "test_runtime_prompt_assertion" &&
       item.assertion === "required_prompt_context_present_before_fixture_response");
   const artifactText = String(runtimeProbe.content || "");
   const outcome = evaluateLessonOutcome({
@@ -102,7 +110,7 @@ try {
       {
         name: "approved memory token reached worker request input",
         pass: runtimePromptAssertion,
-        evidence: "Persisted test-runtime assertion: " + JSON.stringify(runtimeProbe.evidence)
+        evidence: "Persisted test-runtime assertion: " + JSON.stringify(persistedEvidence)
       },
       {
         name: "worker artifact contains the observable outcome marker",
