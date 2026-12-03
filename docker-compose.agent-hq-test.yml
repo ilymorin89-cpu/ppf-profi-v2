@@ -110,7 +110,8 @@ services:
       DATABASE_URL: postgres://agent_seo:ci_agent_seo@postgres:5432/agent_hq_test
       OPENAI_API_KEY: test-no-provider-call
       AGENT_MODEL: test-model
-      AGENT_HQ_TEST_RESPONSES_JSON: '{"output":[{"type":"message","content":[{"type":"output_text","text":"NO-SPEND E2E: deterministic fixture response; no external provider or tool was called."}]}],"usage":{"input_tokens":0,"output_tokens":0}}'
+      AGENT_HQ_TEST_RESPONSES_JSON: '{"output":[{"type":"message","content":[{"type":"output_text","text":"NO-SPEND E2E: LEARNING_RUNTIME_OUTCOME_PROBE_185; deterministic fixture, no provider or tool called."}]}],"usage":{"input_tokens":0,"output_tokens":0}}'
+      AGENT_HQ_TEST_EXPECT_INPUT_JSON: '["RUNTIME_MEMORY_PROBE_185","CI runtime memory injection probe"]'
       AGENT_WEB_SEARCH_ENABLED: "false"
       GITHUB_TOKEN: ""
       AGENT_GITHUB_REPOSITORY: ""

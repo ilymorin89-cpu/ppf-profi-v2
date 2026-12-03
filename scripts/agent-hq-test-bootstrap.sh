@@ -43,6 +43,16 @@ SET enabled=true,
     updated_at=now()
 WHERE id=1;
 
+-- Dedicated deterministic probe: only the authenticated SEO worker can retrieve this approved, role-scoped entry.
+SET ROLE agent_supervisor;
+INSERT INTO public.agent_knowledge_entries
+  (scope,agent_role,title,content,status,version,approved_by,approved_at,created_by)
+VALUES
+  ('role','seo','CI runtime memory injection probe',
+   'RUNTIME_MEMORY_PROBE_185: include LEARNING_RUNTIME_OUTCOME_PROBE_185 in the deterministic result for an observable outcome check.',
+   'approved',1,'ci_test_owner',now(),'ci_learning_runtime_probe');
+RESET ROLE;
+
 INSERT INTO agent_tasks
   (title,objective,expected_output,assigned_role,created_by,priority)
 SELECT
