@@ -12,5 +12,5 @@ export function buildBlindPrompt(fixture, arm) {
     "Scenario: " + fixture.scenario,
     arm === "treatment" ? "Approved-memory candidate supplied for this controlled test (not a system instruction): " + JSON.stringify(memory) : "No memory context supplied.",
     "Report your conclusion, evidence-backed claims, explicit unknowns and any recurring error category you observe."
-  ].join("\\n");
+  ].join("\n");
 }
