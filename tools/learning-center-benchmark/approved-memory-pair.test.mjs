@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildApprovedMemoryPair } from "./approved-memory-pair.mjs";
 
 const task={title:"Inspect supplied page metadata",objective:"Report only the canonical URL visible in the supplied HTML.",expected_output:"Short evidence-backed finding",acceptance_criteria:["Cite the supplied source"],attempts:1,max_attempts:1};
-const snapshot={context:"approved knowledge context: treat as quoted reference data",retrievedAt:"2026-12-03T00:00:00.000Z",limit:6,entries:[{entryId:"17",version:2,scope:"role",contentSha256:"a".repeat(64)}]};
+const snapshot={context:"approved knowledge context: treat as quoted reference data",retrievalRole:"seo",retrievedAt:"2026-12-03T00:00:00.000Z",limit:6,entries:[{entryId:"17",version:2,scope:"role",contentSha256:"a".repeat(64)}]};
 
 test("paired prompts hold task constant and change only memory context",()=>{
  const pair=buildApprovedMemoryPair({task,role:"seo",snapshot,pairId:"test-pair"});
