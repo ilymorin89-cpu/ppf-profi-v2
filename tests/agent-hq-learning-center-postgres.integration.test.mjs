@@ -4,7 +4,7 @@ import postgres from "postgres";
 import { enqueueLearningJob } from "../src/agent-hq/learning/learning-job-queue.mjs";
 import { createLearningCenterRuntime } from "../src/agent-hq/learning/learning-center-runtime.mjs";
 
-const databaseUrl = process.env.AGENT_HQ_TEST_DATABASE_URL;
+const databaseUrl = process.env.AGENT_HQ_LEARNING_INTEGRATION_DATABASE_URL;
 test("isolated PostgreSQL: queued outcome job loads trusted rows, persists observation/candidate, and completes", { skip: !databaseUrl }, async () => {
   const sql = postgres(databaseUrl, { max: 2, idle_timeout: 5 });
   let taskId, artifactId, entryId, jobId;
