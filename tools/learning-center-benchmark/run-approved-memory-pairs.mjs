@@ -69,9 +69,9 @@ export function makeBlindAssignments(pairs, random = randomInt) {
 }
 
 export function estimateReserve(prompt, inputRate, outputRate, maxOutputTokens = 500) {
-  const inputTokens = Math.ceil(prompt.length / 3) + 256;
-  // Add 30% buffer to the input estimate and reserve the full output ceiling.
-  return ((Math.ceil(inputTokens * 1.3) * inputRate) + (maxOutputTokens * outputRate)) / 1e6;
+  const inputTokensUpperEstimate = new TextEncoder().encode(prompt).length + 512;
+  // UTF-8 bytes are a conservative proxy; provider framing may add tokens. This is not a billing guarantee.
+  return ((Math.ceil(inputTokensUpperEstimate * 1.3) * inputRate) + (maxOutputTokens * outputRate)) / 1e6;
 }
 
 const responseSchema = {
@@ -132,14 +132,14 @@ async function main() {
   const nonce=randomUUID(),tmpPaths=targets.map(target=>dirname(target)+"/."+basename(target)+"."+nonce+".tmp");
   let published=[];
   try{
-    const responseText=JSON.stringify(responseArtifact,null,2)+"\\n";
-    const keyText=JSON.stringify({sealed:true,assignments:sealedKey,memorySnapshot:pack.memorySnapshot},null,2)+"\\n";
+    const responseText=JSON.stringify(responseArtifact,null,2)+"\n";
+    const keyText=JSON.stringify({sealed:true,assignments:sealedKey,memorySnapshot:pack.memorySnapshot},null,2)+"\n";
     await writeFile(tmpPaths[0],responseText,{flag:"wx",mode:0o600});
     await writeFile(tmpPaths[1],keyText,{flag:"wx",mode:0o600});
     await rename(tmpPaths[0],responsePath);published.push(responsePath);
     await rename(tmpPaths[1],keyPath);published.push(keyPath);
     const completion={complete:true,benchmark:pack.benchmark,completedAt:new Date().toISOString(),responseSha256:createHash("sha256").update(responseText).digest("hex"),sealedKeySha256:createHash("sha256").update(keyText).digest("hex"),sourceManifestSha256:pack.sourceManifestSha256};
-    await writeFile(markerPath,JSON.stringify(completion,null,2)+"\\n",{flag:"wx",mode:0o600});published.push(markerPath);
+    await writeFile(markerPath,JSON.stringify(completion,null,2)+"\n",{flag:"wx",mode:0o600});published.push(markerPath);
   }catch(error){await Promise.all([...tmpPaths,...published].map(path=>rm(path,{force:true}).catch(()=>{})));throw new Error("Artifact publication failed; partial outputs were removed when possible. No completion marker means do not score this run. "+error.message);}
   console.log(JSON.stringify({status:"RESPONSES_SAVED_BLIND",output:process.env.LC_APPROVED_MEMORY_OUTPUT,sealedKey:process.env.LC_APPROVED_MEMORY_KEY_OUTPUT,pairs:pairs.length,requests:maxCalls,costUsd:responseArtifact.trackedCostUsd,capUsd:config.cap,capType:"preflight estimate; not guaranteed provider billing ceiling",completeMarker:process.env.LC_APPROVED_MEMORY_COMPLETE_OUTPUT,scoreStatus:"NOT_SCORED"},null,2));
 }
