@@ -14,10 +14,12 @@ This runner consumes the private prompt pack created by `build-approved-memory-p
 Set these environment variables locally. Never paste or commit credentials or prompt pack contents:
 - `OPENAI_API_KEY`
 - `OPENAI_MODEL`
-- `OPENAI_INPUT_PRICE_PER_1M`, `OPENAI_OUTPUT_PRICE_PER_1M` (current model pricing)\n- `OPENAI_PRICING_SOURCE`, `OPENAI_PRICING_AS_OF` (pricing reference and YYYY-MM-DD date)
+- `OPENAI_INPUT_PRICE_PER_1M`, `OPENAI_OUTPUT_PRICE_PER_1M` (current model pricing)
+- `OPENAI_PRICING_SOURCE`, `OPENAI_PRICING_AS_OF` (pricing reference and YYYY-MM-DD date)
 - `LC_APPROVED_MEMORY_PROMPT_PACK` (private pack)
 - `LC_APPROVED_MEMORY_OUTPUT` (new path for blind responses)
-- `LC_APPROVED_MEMORY_KEY_OUTPUT` (different new path, keep sealed)\n- `LC_APPROVED_MEMORY_COMPLETE_OUTPUT` (third distinct path; completion marker)
+- `LC_APPROVED_MEMORY_KEY_OUTPUT` (different new path, keep sealed)
+- `LC_APPROVED_MEMORY_COMPLETE_OUTPUT` (third distinct path; completion marker)
 - `LC_APPROVED_MEMORY_MAX_COST_USD=0.10`
 - `LC_APPROVED_MEMORY_CONFIRM_PAID=YES`
 
