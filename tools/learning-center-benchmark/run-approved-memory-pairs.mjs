@@ -126,8 +126,21 @@ async function main() {
       blindResponses.push({pairId,arm,response:parsed});
   }
   const responseArtifact={benchmark:pack.benchmark,mode:"paid_blind_paired_pilot_not_scored",model:config.model,pricing:{source:config.pricingSource,asOf:config.pricingAsOf,inputUsdPer1M:config.inputRate,outputUsdPer1M:config.outputRate},promptPackRole:pack.role,pairCount:pairs.length,apiCalls:maxCalls,trackedCostUsd:Number(trackedCost.toFixed(8)),costCapUsd:config.cap,costCapMeaning:"preflight estimate and stop threshold; not a guarantee of final provider billing",sourceManifestSha256:pack.sourceManifestSha256,builderVersion:pack.builderVersion,responses:blindResponses,limitations:["Small pilot only; no efficacy conclusion until sealed scoring and review.","No database, production, website, or customer data accessed by this runner."]};
-  await writeFile(process.env.LC_APPROVED_MEMORY_OUTPUT,JSON.stringify(responseArtifact,null,2)+"\n",{flag:"wx",mode:0o600});
-  await writeFile(process.env.LC_APPROVED_MEMORY_KEY_OUTPUT,JSON.stringify({sealed:true,assignments:sealedKey,memorySnapshot:pack.memorySnapshot},null,2)+"\n",{flag:"wx",mode:0o600});
+  const responsePath=process.env.LC_APPROVED_MEMORY_OUTPUT,keyPath=process.env.LC_APPROVED_MEMORY_KEY_OUTPUT,markerPath=process.env.LC_APPROVED_MEMORY_COMPLETE_OUTPUT;
+  const targets=[responsePath,keyPath,markerPath];
+  for(const target of targets){try{await access(target);throw new Error("Output already exists; refusing overwrite: "+target);}catch(error){if(error.code!=="ENOENT")throw error;}}
+  const nonce=randomUUID(),tmpPaths=targets.map(target=>dirname(target)+"/."+basename(target)+"."+nonce+".tmp");
+  let published=[];
+  try{
+    const responseText=JSON.stringify(responseArtifact,null,2)+"\\n";
+    const keyText=JSON.stringify({sealed:true,assignments:sealedKey,memorySnapshot:pack.memorySnapshot},null,2)+"\\n";
+    await writeFile(tmpPaths[0],responseText,{flag:"wx",mode:0o600});
+    await writeFile(tmpPaths[1],keyText,{flag:"wx",mode:0o600});
+    await rename(tmpPaths[0],responsePath);published.push(responsePath);
+    await rename(tmpPaths[1],keyPath);published.push(keyPath);
+    const completion={complete:true,benchmark:pack.benchmark,completedAt:new Date().toISOString(),responseSha256:createHash("sha256").update(responseText).digest("hex"),sealedKeySha256:createHash("sha256").update(keyText).digest("hex"),sourceManifestSha256:pack.sourceManifestSha256};
+    await writeFile(markerPath,JSON.stringify(completion,null,2)+"\\n",{flag:"wx",mode:0o600});published.push(markerPath);
+  }catch(error){await Promise.all([...tmpPaths,...published].map(path=>rm(path,{force:true}).catch(()=>{})));throw new Error("Artifact publication failed; partial outputs were removed when possible. No completion marker means do not score this run. "+error.message);}
   console.log(JSON.stringify({status:"RESPONSES_SAVED_BLIND",output:process.env.LC_APPROVED_MEMORY_OUTPUT,sealedKey:process.env.LC_APPROVED_MEMORY_KEY_OUTPUT,pairs:pairs.length,requests:maxCalls,costUsd:responseArtifact.trackedCostUsd,capUsd:config.cap,capType:"preflight estimate; not guaranteed provider billing ceiling",completeMarker:process.env.LC_APPROVED_MEMORY_COMPLETE_OUTPUT,scoreStatus:"NOT_SCORED"},null,2));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
