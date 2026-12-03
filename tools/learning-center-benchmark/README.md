@@ -58,7 +58,7 @@ Every report includes benchmark version, fixture SHA-256, run timestamp supplied
 
 ## Explicit paid-model smoke test (local only)
 
-This test is opt-in and is **never called by CI**. It sends exactly four Responses API requests (baseline/treatment for two fixed synthetic development fixtures, LC01 and LC06). It does not read PostgreSQL, approved-memory tables, production/site data, or held-out cases. The treatment text is a synthetic fixture lesson, not retrieved approved knowledge; the result is only a smoke signal, not a valid Learning Center efficacy claim.
+This test is opt-in and is **never called by CI**. It sends exactly four Responses API requests (baseline/treatment for two fixed synthetic development fixtures, LC01 and LC06). It does not read PostgreSQL, approved-memory tables, production/site data, or held-out cases. The treatment text is a synthetic fixture lesson, not retrieved approved knowledge; the prompt is blind to the gold outcome and grader-only evidence fields. Unit tests guard against target leakage. The result remains only a smoke signal, not a valid Learning Center efficacy claim.
 
 Requirements: Node 22+, a valid API key, an API-enabled model name, and its current input/output prices. Set these locally without pasting secrets into chat or committing them:
 
