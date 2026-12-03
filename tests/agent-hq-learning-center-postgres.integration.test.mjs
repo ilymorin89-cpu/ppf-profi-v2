@@ -7,17 +7,20 @@ import { createLearningCenterRuntime } from "../src/agent-hq/learning/learning-c
 const databaseUrl = process.env.AGENT_HQ_LEARNING_INTEGRATION_DATABASE_URL;
 test("isolated PostgreSQL: queued outcome job loads trusted rows, persists observation/candidate, and completes", { skip: !databaseUrl }, async () => {
   const sql = postgres(databaseUrl, { max: 2, idle_timeout: 5 });
+  const cleanupUrl = process.env.AGENT_HQ_TEST_DATABASE_URL;
+  if (!cleanupUrl) throw new Error("AGENT_HQ_TEST_DATABASE_URL is required for fixture cleanup");
+  const cleanupSql = postgres(cleanupUrl, { max: 1, idle_timeout: 5 });
   let taskId, artifactId, entryId, jobId;
   const token = "learning-center-it-" + process.pid + "-" + Date.now();
   try {
-    const [task] = await sql`
+    const [task] = await cleanupSql`
       INSERT INTO public.agent_tasks
         (title, objective, expected_output, assigned_role, created_by)
       VALUES (${"Learning integration " + token}, ${"Verify deterministic artifact outcome"}, ${"Observation + candidate"}, 'seo', 'integration_test')
       RETURNING id
     `;
     taskId = Number(task.id);
-    const [artifact] = await sql`
+    const [artifact] = await cleanupSql`
       INSERT INTO public.agent_artifacts
         (task_id, created_by, artifact_type, title, content, evidence)
       VALUES (${taskId}, 'seo', 'test_result', ${token}, 'isolated integration fixture',
@@ -28,7 +31,7 @@ test("isolated PostgreSQL: queued outcome job loads trusted rows, persists obser
       RETURNING id
     `;
     artifactId = Number(artifact.id);
-    const [memory] = await sql`
+    const [memory] = await cleanupSql`
       INSERT INTO public.agent_knowledge_entries
         (scope, agent_role, title, content, status, version, approved_by, approved_at, created_by)
       VALUES ('role', 'seo', ${token}, 'approved synthetic test-only memory', 'approved', 1,
@@ -65,9 +68,10 @@ test("isolated PostgreSQL: queued outcome job loads trusted rows, persists obser
     assert.equal(experience.review_status, "candidate");
     assert.equal(Number(experience.confidence), 0);
   } finally {
-    if (jobId) await sql`DELETE FROM public.agent_learning_jobs WHERE id=${jobId}`;
-    if (entryId) await sql`DELETE FROM public.agent_knowledge_entries WHERE id=${entryId}`;
-    if (taskId) await sql`DELETE FROM public.agent_tasks WHERE id=${taskId}`;
+    if (jobId) await cleanupSql`DELETE FROM public.agent_learning_jobs WHERE id=${jobId}`;
+    if (entryId) await cleanupSql`DELETE FROM public.agent_knowledge_entries WHERE id=${entryId}`;
+    if (taskId) await cleanupSql`DELETE FROM public.agent_tasks WHERE id=${taskId}`;
     await sql.end({ timeout: 5 });
+    await cleanupSql.end({ timeout: 5 });
   }
 });
