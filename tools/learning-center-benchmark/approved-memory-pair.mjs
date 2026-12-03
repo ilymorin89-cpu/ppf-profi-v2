@@ -26,6 +26,7 @@ function validateSnapshot(snapshot, role) {
   if (!snapshot || typeof snapshot.context !== "string" || !Array.isArray(snapshot.entries)) {
     throw new Error("treatment requires a snapshot from the approved-memory retrieval capability");
   }
+  if (snapshot.retrievalRole !== role) throw new Error("retrieved memory role does not match task role");
   for (const entry of snapshot.entries) {
     if (!entry.entryId || !Number.isInteger(entry.version) || !/^[a-f0-9]{64}$/.test(entry.contentSha256)) {
       throw new Error("memory snapshot metadata is incomplete");
