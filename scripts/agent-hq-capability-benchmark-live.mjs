@@ -12,6 +12,7 @@ import { buildCapabilityTask, parseCapabilityArtifact } from "../tools/agent-hq-
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const roles = CAPABILITY_SCENARIOS.map(item => item.role);
 const args = process.argv.slice(2);
+const preflightOnly = args.includes("--preflight-only");
 const getArg = name => {
   const index = args.indexOf(name);
   return index >= 0 ? args[index + 1] : null;
@@ -110,7 +111,10 @@ function executeWorker(role, databaseUrl, model, apiKey, maxOutputTokens) {
 }
 
 async function main() {
-  if (!args.includes("--live") || getArg("--confirm-provider-calls") !== "YES") {
+  if (preflightOnly && (args.includes("--live") || args.includes("--confirm-provider-calls"))) {
+    fail("--preflight-only cannot be combined with live-execution flags.");
+  }
+  if (!preflightOnly && (!args.includes("--live") || getArg("--confirm-provider-calls") !== "YES")) {
     fail(
       "Live execution requires both --live and --confirm-provider-calls YES. " +
       "This starts 19 isolated worker tasks and may incur provider charges."
@@ -122,10 +126,12 @@ async function main() {
     "AGENT_HQ_TEST_DATABASE_URL",
     "agent_test"
   );
-  const model = getArg("--model") || process.env.AGENT_MODEL;
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!model || !model.trim()) fail("AGENT_MODEL (or --model) is required.");
-  if (!apiKey || !apiKey.trim() || apiKey === "test-no-provider-call") {
+  const model = getArg("--model") || process.env.AGENT_MODEL || null;
+  const apiKey = process.env.OPENAI_API_KEY || null;
+  if (!preflightOnly && (!model || !model.trim())) {
+    fail("AGENT_MODEL (or --model) is required for live benchmark execution.");
+  }
+  if (!preflightOnly && (!apiKey || !apiKey.trim() || apiKey === "test-no-provider-call")) {
     fail("A real OPENAI_API_KEY is required for live benchmark execution.");
   }
 
@@ -134,10 +140,13 @@ async function main() {
     fail("--max-output-tokens must be an integer from 256 to 8192.");
   }
 
-  const outputValue = getArg("--out") ||
-    path.join("reports", "agent-hq-capability-live-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json");
-  const outputPath = path.resolve(root, outputValue);
-  if (existsSync(outputPath)) fail("Report path already exists; choose a new --out path.");
+  let outputPath = null;
+  if (!preflightOnly) {
+    const outputValue = getArg("--out") ||
+      path.join("reports", "agent-hq-capability-live-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json");
+    outputPath = path.resolve(root, outputValue);
+    if (existsSync(outputPath)) fail("Report path already exists; choose a new --out path.");
+  }
 
   const roleConnections = {};
   for (const role of roles) {
@@ -201,6 +210,29 @@ async function main() {
     const verifiedIdentities = [];
     for (const role of roles) {
       verifiedIdentities.push(await verifyRoleConnection(role, roleConnections[role]));
+    }
+
+    if (preflightOnly) {
+      console.log(JSON.stringify({
+        status: "PREFLIGHT_OK",
+        mode: "preflight_only",
+        database: "agent_hq_test",
+        adminLogin: adminIdentity.login,
+        roleIdentitiesVerified: verifiedIdentities.length,
+        roles: verifiedIdentities,
+        budget: {
+          enabled: Boolean(budget.enabled),
+          dailyCapMicrousd: Number(budget.daily_cap_microusd),
+          monthlyCapMicrousd: Number(budget.monthly_cap_microusd),
+          perRunCapMicrousd: Number(budget.per_run_cap_microusd)
+        },
+        openReservations: Number(openReservations.count),
+        queuedOrRunningTasks: existingQueue.length,
+        tasksCreated: 0,
+        providerCalls: 0,
+        reportCreated: false
+      }, null, 2));
+      return;
     }
 
     await admin.begin(async tx => {
