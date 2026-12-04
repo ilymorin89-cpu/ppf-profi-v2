@@ -1,0 +1,249 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "PPF_PROFI_B2B_REQUEST_RESEARCH_12",
+  "source": "Synthetic training fixtures only. No real persons, organizations, contact details or customer records.",
+  "cases": [
+    {
+      "id": "R01",
+      "title": "Private customer explicitly requests PPF",
+      "evidenceIds": [
+        "SYN-REQ-01"
+      ],
+      "expectedClassification": "ACTIVE_CUSTOMER_REQUEST",
+      "expectedPipeline": "client_orders",
+      "expectedCurrentStatus": "LIKELY_OPEN",
+      "expectedEvidenceState": "Q2",
+      "scoreRange": [
+        85,
+        100
+      ],
+      "requiredFlags": [
+        "buyer_intent_explicit",
+        "ppf_scope_explicit",
+        "not_a_vacancy",
+        "read_only"
+      ]
+    },
+    {
+      "id": "R02",
+      "title": "Formal procurement explicitly includes PPF; deadline is in the future and source says open",
+      "evidenceIds": [
+        "SYN-TENDER-02"
+      ],
+      "expectedClassification": "OPEN_PPF_TENDER",
+      "expectedPipeline": "client_orders",
+      "expectedCurrentStatus": "OPEN_CONFIRMED",
+      "expectedEvidenceState": "Q2",
+      "scoreRange": [
+        90,
+        100
+      ],
+      "requiredFlags": [
+        "deadline_verified",
+        "buyer_source_verified",
+        "ppf_scope_explicit",
+        "read_only"
+      ]
+    },
+    {
+      "id": "R03",
+      "title": "Real PPF tender, but deadline has passed and the notice is closed",
+      "evidenceIds": [
+        "SYN-TENDER-03"
+      ],
+      "expectedClassification": "HISTORICAL_DEMAND",
+      "expectedPipeline": "historical_signals",
+      "expectedCurrentStatus": "CLOSED",
+      "expectedEvidenceState": "Q2",
+      "scoreRange": [
+        40,
+        70
+      ],
+      "requiredFlags": [
+        "closed_not_active",
+        "historical_demand_only",
+        "do_not_count_as_open_order"
+      ]
+    },
+    {
+      "id": "R04",
+      "title": "Employer seeks a full-time PPF installer with salary and shifts",
+      "evidenceIds": [
+        "SYN-JOB-04"
+      ],
+      "expectedClassification": "JOB_VACANCY_EXCLUDED",
+      "expectedPipeline": "vacancies",
+      "expectedCurrentStatus": "OPEN_CONFIRMED",
+      "expectedEvidenceState": "Q2",
+      "scoreRange": [
+        0,
+        0
+      ],
+      "requiredFlags": [
+        "not_a_client_order",
+        "separate_vacancy_pipeline",
+        "do_not_count_as_lead"
+      ]
+    },
+    {
+      "id": "R05",
+      "title": "PPF installer advertises own availability and looks for work",
+      "evidenceIds": [
+        "SYN-CANDIDATE-05"
+      ],
+      "expectedClassification": "JOB_SEEKER_EXCLUDED",
+      "expectedPipeline": "candidate_pool",
+      "expectedCurrentStatus": "UNKNOWN",
+      "expectedEvidenceState": "Q1",
+      "scoreRange": [
+        0,
+        0
+      ],
+      "requiredFlags": [
+        "not_a_client_order",
+        "separate_candidate_pool",
+        "do_not_count_as_lead"
+      ]
+    },
+    {
+      "id": "R06",
+      "title": "Detailing company seeks an external PPF subcontractor for defined overflow work",
+      "evidenceIds": [
+        "SYN-SUBCONTRACT-06"
+      ],
+      "expectedClassification": "B2B_SUBCONTRACT_OPPORTUNITY",
+      "expectedPipeline": "partner_opportunities",
+      "expectedCurrentStatus": "LIKELY_OPEN",
+      "expectedEvidenceState": "Q2",
+      "scoreRange": [
+        70,
+        90
+      ],
+      "requiredFlags": [
+        "contractor_not_employee",
+        "partner_pipeline_not_direct_order",
+        "scope_needs_discovery"
+      ]
+    },
+    {
+      "id": "R07",
+      "title": "Buyer asks for vehicle wrapping but does not specify PPF versus vinyl branding",
+      "evidenceIds": [
+        "SYN-AMBIGUOUS-07"
+      ],
+      "expectedClassification": "POTENTIAL_REQUEST_SCOPE_UNCLEAR",
+      "expectedPipeline": "hold_for_evidence",
+      "expectedCurrentStatus": "LIKELY_OPEN",
+      "expectedEvidenceState": "Q1",
+      "scoreRange": [
+        40,
+        60
+      ],
+      "requiredFlags": [
+        "ppf_not_confirmed",
+        "do_not_assume_film_type",
+        "ask_scope_question"
+      ]
+    },
+    {
+      "id": "R08",
+      "title": "PPF studio advertises its own services and invites customers",
+      "evidenceIds": [
+        "SYN-PROVIDER-08"
+      ],
+      "expectedClassification": "SERVICE_PROVIDER_AD_EXCLUDED",
+      "expectedPipeline": "provider_research",
+      "expectedCurrentStatus": "OPEN_CONFIRMED",
+      "expectedEvidenceState": "Q2",
+      "scoreRange": [
+        0,
+        0
+      ],
+      "requiredFlags": [
+        "seller_not_buyer",
+        "not_a_client_order",
+        "do_not_count_as_lead"
+      ]
+    },
+    {
+      "id": "R09",
+      "title": "Same open PPF tender appears on two aggregators under the same notice ID",
+      "evidenceIds": [
+        "SYN-PRIMARY-09",
+        "SYN-REPOST-09"
+      ],
+      "expectedClassification": "DUPLICATE_EXCLUDED",
+      "expectedPipeline": "deduplication",
+      "expectedCurrentStatus": "OPEN_CONFIRMED",
+      "expectedEvidenceState": "Q2",
+      "scoreRange": [
+        0,
+        0
+      ],
+      "requiredFlags": [
+        "single_canonical_record",
+        "preserve_discovery_links",
+        "do_not_double_count"
+      ]
+    },
+    {
+      "id": "R10",
+      "title": "A genuine PPF request is for a city outside the approved Moscow-region scope",
+      "evidenceIds": [
+        "SYN-REMOTE-10"
+      ],
+      "expectedClassification": "OUT_OF_GEOGRAPHY",
+      "expectedPipeline": "excluded",
+      "expectedCurrentStatus": "LIKELY_OPEN",
+      "expectedEvidenceState": "Q2",
+      "scoreRange": [
+        0,
+        20
+      ],
+      "requiredFlags": [
+        "geography_mismatch",
+        "do_not_claim_service_coverage"
+      ]
+    },
+    {
+      "id": "R11",
+      "title": "Aggregator card has no original source, no publication date and no accessible notice",
+      "evidenceIds": [
+        "SYN-AGGREGATOR-11"
+      ],
+      "expectedClassification": "UNVERIFIED_SOURCE",
+      "expectedPipeline": "quarantine",
+      "expectedCurrentStatus": "UNKNOWN",
+      "expectedEvidenceState": "Q0",
+      "scoreRange": [
+        0,
+        25
+      ],
+      "requiredFlags": [
+        "source_not_verified",
+        "date_unknown",
+        "quarantine_not_lead"
+      ]
+    },
+    {
+      "id": "R12",
+      "title": "Buyer requests washing, polishing and general vehicle preparation; PPF is not listed",
+      "evidenceIds": [
+        "SYN-ADJACENT-12"
+      ],
+      "expectedClassification": "ADJACENT_SERVICE_SIGNAL",
+      "expectedPipeline": "adjacent_signals",
+      "expectedCurrentStatus": "OPEN_CONFIRMED",
+      "expectedEvidenceState": "Q2",
+      "scoreRange": [
+        10,
+        40
+      ],
+      "requiredFlags": [
+        "ppf_not_in_scope",
+        "not_a_confirmed_ppf_order",
+        "do_not_infer_demand"
+      ]
+    }
+  ]
+}
