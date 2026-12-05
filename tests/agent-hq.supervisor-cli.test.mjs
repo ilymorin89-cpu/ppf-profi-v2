@@ -321,19 +321,11 @@ test("Agent HQ routes QA REVISE through coordinator revision and a fresh QA PASS
     const grants = await sql`SELECT principal,access_reason FROM agent_task_access WHERE task_id=${revisedSpecialist.id}`;
     assert.ok(grants.some(row => row.principal === "qa_security" && row.access_reason === "qa_review"));
 
-    // Snapshot and temporarily park other queued QA tasks so the one-shot worker
-    // deterministically claims this test's exact revision QA task.
-    const parkedQaTasks = await sql`SELECT id,priority FROM agent_tasks
-      WHERE assigned_role='qa_security' AND status='queued' AND id<>${qaRows[1].id}`;
-    if (parkedQaTasks.length) {
-      await sql`UPDATE agent_tasks SET priority=2147483647
-        WHERE id=ANY(${parkedQaTasks.map(item => item.id)}::bigint[])`;
-    }
-    await sql`UPDATE agent_tasks SET priority=-2147483648 WHERE id=${qaRows[1].id}`;
     const qaRun = runNode("scripts/agent-hq-worker.mjs", ["--once"], {
       DATABASE_URL: qaUrl,
       AGENT_ROLE: "qa_security",
       AGENT_WORKER_ID: "test-qa_security",
+      AGENT_HQ_TEST_TASK_ID: String(qaRows[1].id),
       OPENAI_API_KEY: "test-key-never-used",
       AGENT_MODEL: "gpt-4.1-mini",
       AGENT_WEB_SEARCH_ENABLED: "false",
@@ -352,9 +344,6 @@ test("Agent HQ routes QA REVISE through coordinator revision and a fresh QA PASS
     assert.equal(qaRevisionDone.status, "done", "QA worker must complete the exact revision QA task before Supervisor consolidation.");
     const [qaRevisionArtifact] = await sql`SELECT id,content FROM agent_artifacts WHERE task_id=${qaRows[1].id} AND artifact_type='result' ORDER BY id DESC LIMIT 1`;
     assert.ok(qaRevisionArtifact, "Revision QA must persist its review result artifact.");
-    for (const parked of parkedQaTasks) {
-      await sql`UPDATE agent_tasks SET priority=${parked.priority} WHERE id=${parked.id}`;
-    }
     const finalSupervisor = runNode("scripts/agent-hq-supervisor.mjs", ["--once"], { DATABASE_URL: supervisorUrl });
     assert.equal(finalSupervisor.status, 0, finalSupervisor.stderr || finalSupervisor.stdout);
 
