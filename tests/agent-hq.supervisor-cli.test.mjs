@@ -321,6 +321,10 @@ test("Agent HQ routes QA REVISE through coordinator revision and a fresh QA PASS
     const grants = await sql`SELECT principal,access_reason FROM agent_task_access WHERE task_id=${revisedSpecialist.id}`;
     assert.ok(grants.some(row => row.principal === "qa_security" && row.access_reason === "qa_review"));
 
+    // Make the QA worker fixture deterministic: leave only this test's QA task claimable.
+    await sql`UPDATE agent_tasks SET priority=2147483647
+      WHERE assigned_role='qa_security' AND status='queued' AND id<>${qaRows[1].id}`;
+    await sql`UPDATE agent_tasks SET priority=-2147483648 WHERE id=${qaRows[1].id}`;
     const qaRun = runNode("scripts/agent-hq-worker.mjs", ["--once"], {
       DATABASE_URL: qaUrl,
       AGENT_ROLE: "qa_security",
