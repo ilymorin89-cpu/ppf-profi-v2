@@ -315,6 +315,7 @@ test("Agent HQ routes QA REVISE through coordinator revision and a fresh QA PASS
       WHERE parent_task_id=${parentId} AND assigned_role='qa_security' ORDER BY created_at,id`;
     assert.equal(qaRows.length, 2, "Supervisor must create a fresh QA task after revised specialist work completes");
     assert.equal(qaRows[1].status, "queued");
+    await sql`UPDATE agent_tasks SET priority=-2147483648 WHERE id=${qaRows[1].id}`;
     assert.ok(qaRows[1].objective.includes("REVIEW_ONLY_ARTIFACT_IDS: [" + revisedArtifact.id + "]"));
     assert.ok(!qaRows[1].objective.includes("REVIEW_ONLY_ARTIFACT_IDS: [" + firstArtifact.id + "]"));
     const grants = await sql`SELECT principal,access_reason FROM agent_task_access WHERE task_id=${revisedSpecialist.id}`;
@@ -338,11 +339,18 @@ test("Agent HQ routes QA REVISE through coordinator revision and a fresh QA PASS
       AGENT_HQ_TEST_FORBID_INPUT_JSON: JSON.stringify(["STALE_V1_ARTIFACT_MARKER"])
     });
     assert.equal(qaRun.status, 0, qaRun.stderr || qaRun.stdout);
+    const [qaRevisionDone] = await sql`SELECT status FROM agent_tasks WHERE id=${qaRows[1].id}`;
+    assert.equal(qaRevisionDone.status, "done", "QA worker must complete the exact revision QA task before Supervisor consolidation.");
+    const [qaRevisionArtifact] = await sql`SELECT id,content FROM agent_artifacts WHERE task_id=${qaRows[1].id} AND artifact_type='result' ORDER BY id DESC LIMIT 1`;
+    assert.ok(qaRevisionArtifact, "Revision QA must persist its review result artifact.");
     const finalSupervisor = runNode("scripts/agent-hq-supervisor.mjs", ["--once"], { DATABASE_URL: supervisorUrl });
     assert.equal(finalSupervisor.status, 0, finalSupervisor.stderr || finalSupervisor.stdout);
 
     const [completed] = await sql`SELECT status FROM agent_tasks WHERE id=${parentId}`;
-    assert.equal(completed.status, "done");
+    if (completed.status !== "done") {
+      const diagnostics = await sql`SELECT kind,body FROM agent_messages WHERE task_id=${parentId} AND from_role='supervisor' ORDER BY id DESC LIMIT 5`;
+      assert.equal(completed.status, "done", "Supervisor did not finalize after QA artifact " + qaRevisionArtifact.id + "; latest diagnostics: " + JSON.stringify(diagnostics));
+    }
     const [consolidated] = await sql`SELECT content FROM agent_artifacts
       WHERE task_id=${parentId} AND artifact_type='consolidated' ORDER BY created_at DESC LIMIT 1`;
     assert.ok(consolidated);
