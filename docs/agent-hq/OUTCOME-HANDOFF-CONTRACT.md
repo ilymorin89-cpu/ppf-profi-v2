@@ -11,6 +11,29 @@ Agent startup, a successful worker run, an artifact row, or a completed parent t
 
 The local eight-role workflow and hosted 19-role Agent HQ are separate runtimes. A result in one does not certify the other. This contract creates shared vocabulary and acceptance criteria without merging their registries, credentials, databases, or deployment paths. It is an audit-and-integration specification, not a proposal to create parallel subsystems. The first deliverable is a factual inventory of what exists and which runtime actually invokes it.
 
+## Initial hosted-code findings (base branch audit)
+
+Reviewed against base commit `b75bde1bc56d5e347fb2c11003bf3b1ea7c03fac` (the PR #203 stack base). These are source-code observations, not a claim that the live staging/production deployment matches this commit.
+
+### Existing components — do not duplicate
+
+- `drizzle/0003_agent_hq.sql` already defines `agent_tasks` (parent_task_id, acceptance_criteria, status, attempts, max_attempts, lease fields), `agent_messages` (kind, evidence JSONB, in_reply_to, unique idempotency_key), `agent_runs`, `agent_artifacts` (task, creator, type, content, evidence), and `agent_approvals`.
+- `scripts/agent-hq-bus.mjs` claims tasks with `FOR UPDATE SKIP LOCKED`, enforces role/login and lease ownership, and completes a task plus inserts its result artifact in one transaction. Its failure path retries up to max_attempts then sets dead_letter. Some administrative bus commands (`enqueue/status/recover`) are explicitly disabled behind missing dedicated authorization; do not infer that all recovery paths are exposed through this CLI.
+- `scripts/agent-hq-supervisor.mjs` already calls the trusted expired-task/budget recovery function, blocks automatic retry when budget reservation is active/unknown, creates scoped Coordinator/QA access, schedules independent QA, returns a parent to Coordinator after `REVISE`, and consolidates specialist artifacts after QA `PASS`.
+- `tests/agent-hq.supervisor-cli.test.mjs` and `scripts/agent-hq-four-agent-e2e.mjs` already exercise a deterministic Coordinator → SEO → QA → Supervisor route. The test checks that QA's dedicated DB login can read the exact SEO artifact marker, persists a machine-readable PASS, sends the verdict, and that Supervisor consolidates only after PASS. A separate test covers QA REVISE → Coordinator revision → fresh QA.
+- The repository also contains a dedicated task access/RLS model and authenticated worker/message capability migrations. Preserve these security boundaries; do not replace them with broad cross-role reads or direct inserts.
+
+### Initial gaps / questions confirmed by source
+
+1. `agent_tasks` is the persisted task-state record, but transition SQL is currently distributed across bus, worker, and Supervisor scripts. Audit allowed transitions, race conditions, and who may finalize parent/child state; do not create a new state service until this is understood.
+2. `agent_artifacts` is the existing canonical result store candidate. Completion creates a result artifact, and Supervisor creates a consolidated artifact. Confirm exact version/lineage and ensure downstream role prompts consume the expected artifact; do not add a second artifact registry.
+3. `agent_messages` already carries idempotency and evidence fields. The handoff audit must distinguish message delivery from artifact consumption. Existing E2E proves scoped artifact visibility for its fixture, but does not by itself prove every local business workflow or all failure/restart cases.
+4. Existing Supervisor recovery is partly implemented; audit the SQL recovery function and local scheduler wiring before proposing another recovery/dead-letter mechanism.
+5. The B2B curriculum/benchmark in PR #203 is synthetic and documents that it is not automatically injected into the local worker. This remains a separate integration check.
+6. The Windows local runtime `D:\\PPF-PROFI-AGENTS` is not directly available through this GitHub source audit. Its observed single-agent behavior must be diagnosed against local files/logs separately; hosted E2E success is not local-runtime proof.
+
+This initial audit narrows the next code change to the smallest proven defect in the existing integration. It does not yet certify production/staging state or complete the local-runtime trace.
+
 ## 1. First gate: architecture and integration inventory
 
 Before implementing any contract or adding tables, document the existing flow separately for local and hosted runtimes. Trace the actual code path from task creation through dispatch, worker execution, artifact persistence, handoff, QA, Supervisor finalization, and dashboard rendering. Include exact modules/functions, database entities and constraints, state transitions, tests, and runtime entry points. Distinguish implemented-and-used, implemented-but-unwired, test-only, and proposed.
