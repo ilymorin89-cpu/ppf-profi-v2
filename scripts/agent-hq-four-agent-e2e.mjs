@@ -84,7 +84,7 @@ const fixtures = {
   ]
 };
 
-function runProcess(role, script, fixture) {
+function runProcess(role, script, fixture, extraEnv = {}) {
   const env = {
     PATH: process.env.PATH || "",
     HOME: process.env.HOME || "",
@@ -106,7 +106,8 @@ function runProcess(role, script, fixture) {
     ...(fixture ? { AGENT_HQ_TEST_RESPONSES_JSON: JSON.stringify(fixture) } : {}),
     ...(role === "qa_security"
       ? { AGENT_HQ_TEST_EXPECT_INPUT_JSON: JSON.stringify(["SEO_E2E_EVIDENCE"]) }
-      : {})
+      : {}),
+    ...extraEnv
   };
 
   const preflight = spawnSync(process.execPath, ["scripts/agent-hq-test-preflight.mjs"], {
@@ -186,8 +187,8 @@ try {
   runProcess("seo", "scripts/agent-hq-worker.mjs", fixtures.seo);
   const [seoTask] = await sql`SELECT status FROM public.agent_tasks WHERE id=${delegated.id}`;
   assert.equal(seoTask.status, "done", "SEO child task must be completed by the SEO worker.");
-  const [seoArtifact] = await sql`SELECT content FROM public.agent_artifacts
-    WHERE task_id=${delegated.id} AND created_by='seo' ORDER BY id DESC LIMIT 1`;
+  const [seoArtifact] = await sql`SELECT id,content FROM public.agent_artifacts
+    WHERE task_id=${delegated.id} AND created_by='seo' AND artifact_type='result' ORDER BY id DESC LIMIT 1`;
   assert.match(seoArtifact?.content || "", /SEO_E2E_EVIDENCE/,
     "SEO must persist the deterministic evidence marker.");
 
@@ -278,7 +279,11 @@ try {
   }
 
   // 4. QA runs under its own LOGIN, reads SEO evidence and sends an objection/verdict message.
-  runProcess("qa_security", "scripts/agent-hq-worker.mjs", fixtures.qa_security);
+  fixtures.qa_security[1].output[0].content[0].text =
+    "REVIEWED_ARTIFACT_IDS: [" + seoArtifact.id + "]\\nVERDICT: PASS\\nReviewed the SEO_E2E_EVIDENCE artifact. Acceptance criteria are met; no unsupported production claim was introduced.";
+  runProcess("qa_security", "scripts/agent-hq-worker.mjs", fixtures.qa_security, {
+    AGENT_HQ_TEST_EXPECT_INPUT_JSON: JSON.stringify([String(seoArtifact.id), "SEO_E2E_EVIDENCE"])
+  });
   const [qaDone] = await sql`SELECT status FROM public.agent_tasks WHERE id=${qaTask.id}`;
   assert.equal(qaDone.status, "done", "QA worker must complete the assigned review task.");
   const [qaArtifact] = await sql`SELECT content FROM public.agent_artifacts
