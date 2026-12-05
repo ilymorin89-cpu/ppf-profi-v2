@@ -254,6 +254,7 @@ async function supervise() {
         }
         const summary = [
           "QA artifact " + qaArtifact.id + " | task " + qa.id + " | verdict PASS",
+          qaContent,
           "REVIEWED_ARTIFACT_IDS: " + JSON.stringify(actualIds),
           ...artifacts.map(a => "[Artifact " + a.id + " | " + a.created_by + " | " + a.title + "]\n" + a.content)
         ].join("\n\n");
