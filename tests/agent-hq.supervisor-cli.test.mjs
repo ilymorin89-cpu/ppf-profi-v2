@@ -128,6 +128,9 @@ test("Agent HQ runs coordinator → SEO → QA → supervisor under separate Pos
     assert.equal(seoRun.status, 0, seoRun.stderr || seoRun.stdout);
     const [specialistDone] = await sql`SELECT status FROM agent_tasks WHERE id=${specialist.id}`;
     assert.equal(specialistDone.status, "done", seoRun.stderr || seoRun.stdout);
+    const [specialistArtifact] = await sql`SELECT id,content FROM agent_artifacts
+      WHERE task_id=${specialist.id} AND artifact_type='result' ORDER BY id DESC LIMIT 1`;
+    assert.ok(specialistArtifact, "SEO must persist a canonical result artifact.");
 
     const firstSupervisor = runNode("scripts/agent-hq-supervisor.mjs", ["--once"], { DATABASE_URL: roleUrls.supervisor });
     assert.equal(firstSupervisor.status, 0, firstSupervisor.stderr || firstSupervisor.stdout);
@@ -151,10 +154,11 @@ test("Agent HQ runs coordinator → SEO → QA → supervisor under separate Pos
       AGENT_HQ_TEST_RESPONSES_JSON: JSON.stringify({
         output: [{
           type: "message",
-          content: [{ type: "output_text", text: `VERDICT: PASS\\nReviewed specialist evidence for ${marker}; acceptance criteria met.` }]
+          content: [{ type: "output_text", text: "REVIEWED_ARTIFACT_IDS: [" + specialistArtifact.id + "]\\nVERDICT: PASS\\nReviewed specialist evidence for " + marker + "; acceptance criteria met." }]
         }],
         usage: { input_tokens: 0, output_tokens: 0 }
-      })
+      }),
+      AGENT_HQ_TEST_EXPECT_INPUT_JSON: JSON.stringify([String(specialistArtifact.id), "Verified SEO evidence " + marker])
     });
     assert.equal(qaRun.status, 0, qaRun.stderr || qaRun.stdout);
     const [qaDone] = await sql`SELECT status FROM agent_tasks WHERE id=${qa.id}`;
