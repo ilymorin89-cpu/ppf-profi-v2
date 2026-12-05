@@ -89,25 +89,33 @@ async function requestModel(payload, signal) {
       throw new Error("Provider requests are disabled in NODE_ENV=test; AGENT_HQ_TEST_RESPONSES_JSON is required.");
     }
     const configured = JSON.parse(process.env.AGENT_HQ_TEST_RESPONSES_JSON);
-    // Optional test-only contract: prove that a worker received required context
-    // before a deterministic response fixture is allowed to answer.
-    if (!testInputAssertionsChecked && process.env.AGENT_HQ_TEST_EXPECT_INPUT_JSON) {
-      let expectedInput;
-      try {
-        expectedInput = JSON.parse(process.env.AGENT_HQ_TEST_EXPECT_INPUT_JSON);
-      } catch {
-        throw new Error("AGENT_HQ_TEST_EXPECT_INPUT_JSON must contain valid JSON.");
-      }
-      if (!Array.isArray(expectedInput) || expectedInput.length < 1 || expectedInput.length > 20 ||
-          expectedInput.some(value => typeof value !== "string" || !value.trim() || value.length > 300)) {
-        throw new Error("AGENT_HQ_TEST_EXPECT_INPUT_JSON must be a non-empty array of 1-20 short strings.");
-      }
+    // Test-only positive and negative assertions prove exactly which context reached the model.
+    if (!testInputAssertionsChecked &&
+        (process.env.AGENT_HQ_TEST_EXPECT_INPUT_JSON || process.env.AGENT_HQ_TEST_FORBID_INPUT_JSON)) {
+      const parseInputList = (name, required) => {
+        const raw = process.env[name];
+        if (!raw) return [];
+        let values;
+        try { values = JSON.parse(raw); }
+        catch { throw new Error(name + " must contain valid JSON."); }
+        if (!Array.isArray(values) || (required && values.length < 1) || values.length > 20 ||
+            values.some(value => typeof value !== "string" || !value.trim() || value.length > 300)) {
+          throw new Error(name + " must be an array of up to 20 short non-empty strings.");
+        }
+        return values;
+      };
+      const expectedInput = parseInputList("AGENT_HQ_TEST_EXPECT_INPUT_JSON", false);
+      const forbiddenInput = parseInputList("AGENT_HQ_TEST_FORBID_INPUT_JSON", false);
       const actualInput = typeof payload?.input === "string"
         ? payload.input
         : JSON.stringify(payload?.input ?? "");
       const missing = expectedInput.filter(value => !actualInput.includes(value));
+      const forbidden = forbiddenInput.filter(value => actualInput.includes(value));
       if (missing.length) {
         throw new Error("Deterministic test input assertion failed; required context is missing: " + missing.join(", "));
+      }
+      if (forbidden.length) {
+        throw new Error("Deterministic test input assertion failed; superseded context is present: " + forbidden.join(", "));
       }
       testInputAssertionsChecked = true;
     }
@@ -133,6 +141,23 @@ function outputText(response) {
     }
   }
   return parts.join("\n").trim();
+}
+
+function parseReviewOnlyArtifactIds(task) {
+  if (task?.assigned_role !== "qa_security") return null;
+  const match = String(task.objective || "").match(/REVIEW_ONLY_ARTIFACT_IDS\s*:\s*(\[[^\r\n]*\])/i);
+  if (!match) return null;
+  let parsed;
+  try { parsed = JSON.parse(match[1]); } catch {
+    throw new Error("QA task has an invalid REVIEW_ONLY_ARTIFACT_IDS manifest.");
+  }
+  if (!Array.isArray(parsed) || parsed.length < 1 || parsed.length > 100 ||
+      parsed.some(value => !Number.isSafeInteger(Number(value)) || Number(value) < 1)) {
+    throw new Error("QA task REVIEW_ONLY_ARTIFACT_IDS must contain 1-100 positive artifact IDs.");
+  }
+  const ids = parsed.map(Number);
+  if (new Set(ids).size !== ids.length) throw new Error("QA task REVIEW_ONLY_ARTIFACT_IDS contains duplicate IDs.");
+  return ids.sort((a,b) => a-b);
 }
 
 async function claim() {
@@ -197,7 +222,28 @@ async function runTask(task) {
       console.error("Approved knowledge retrieval unavailable; continuing without memory:",
         error instanceof Error ? error.message : String(error));
     }
-    const siblingArtifacts = task.parent_task_id ? await sql`SELECT a.id,a.created_by,a.title,left(a.content,1500) AS content FROM agent_artifacts a JOIN agent_tasks c ON c.id=a.task_id WHERE c.parent_task_id=${task.parent_task_id} ORDER BY a.created_at LIMIT 5` : [];
+    let siblingArtifacts = [];
+    if (task.parent_task_id) {
+      const reviewArtifactIds = parseReviewOnlyArtifactIds(task);
+      if (reviewArtifactIds) {
+        siblingArtifacts = await sql`SELECT a.id,a.created_by,a.title,left(a.content,1500) AS content
+          FROM agent_artifacts a
+          LEFT JOIN agent_tasks c ON c.id=a.task_id
+          WHERE (a.task_id=${task.parent_task_id} OR c.parent_task_id=${task.parent_task_id})
+            AND a.id=ANY(${reviewArtifactIds}::bigint[]) AND a.artifact_type='result'
+          ORDER BY a.id`;
+        const loadedIds = siblingArtifacts.map(item => Number(item.id)).sort((a,b) => a-b);
+        if (loadedIds.length !== reviewArtifactIds.length ||
+            reviewArtifactIds.some((id,index) => id !== loadedIds[index])) {
+          throw new Error("QA artifact manifest could not be resolved exactly under the authenticated task-access scope.");
+        }
+      } else {
+        siblingArtifacts = await sql`SELECT a.id,a.created_by,a.title,left(a.content,1500) AS content
+          FROM agent_artifacts a JOIN agent_tasks c ON c.id=a.task_id
+          WHERE c.parent_task_id=${task.parent_task_id}
+          ORDER BY a.created_at LIMIT 5`;
+      }
+    }
     const prompt = buildAgentTaskPrompt({ task, inbox, approvedKnowledgeContext, siblingArtifacts });
     const allowedRoles = ["coordinator","web_engineer","seo","geo","growth","analytics","qa_security","vk_strategist","copywriter","designer","image_generator","storyteller","community_manager","content_seo","ads_manager","trend_scout","auto_news_editor","auto_law_monitor","fact_checker"];
     const tools = [
