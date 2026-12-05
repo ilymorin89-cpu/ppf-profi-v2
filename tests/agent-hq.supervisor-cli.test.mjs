@@ -619,14 +619,17 @@ test("Agent HQ requeues QA REVISE for coordinator and blocks exhausted work", as
       (parent_task_id,assigned_role,title,objective,expected_output,created_by,status)
       VALUES (${reviseParent.id},'seo','Specialist output','Evidence','Evidence','integration-test','done')
       RETURNING id`;
-    await sql`INSERT INTO agent_artifacts (task_id,created_by,artifact_type,title,content)
-      VALUES (${reviseSpecialist.id},'seo','result','Evidence','Finding requires correction')`;
+    const [reviseArtifact] = await sql`INSERT INTO agent_artifacts (task_id,created_by,artifact_type,title,content)
+      VALUES (${reviseSpecialist.id},'seo','result','Evidence','Finding requires correction') RETURNING id`;
     const [qa] = await sql`INSERT INTO agent_tasks
-      (parent_task_id,assigned_role,title,objective,expected_output,created_by,status)
-      VALUES (${reviseParent.id},'qa_security','QA review','Review evidence','Verdict','supervisor','done')
+      (parent_task_id,assigned_role,title,objective,expected_output,acceptance_criteria,created_by,status)
+      VALUES (${reviseParent.id},'qa_security','QA review',
+        ${"REVIEW_ONLY_ARTIFACT_IDS: [" + reviseArtifact.id + "]\\nReview exact artifact list."},
+        'Verdict','[]'::jsonb,'supervisor','done')
       RETURNING id`;
     await sql`INSERT INTO agent_artifacts (task_id,created_by,artifact_type,title,content)
-      VALUES (${qa.id},'qa_security','review','QA verdict','VERDICT: REVISE\\nMissing evidence and unsupported conclusion')`;
+      VALUES (${qa.id},'qa_security','review','QA verdict',
+        ${"REVIEWED_ARTIFACT_IDS: [" + reviseArtifact.id + "]\\nVERDICT: REVISE\\nMissing evidence and unsupported conclusion"})`;
 
     const [exhaustedReviseParent] = await sql`INSERT INTO agent_tasks
       (assigned_role,title,objective,expected_output,created_by,status,attempts,max_attempts)
@@ -637,14 +640,17 @@ test("Agent HQ requeues QA REVISE for coordinator and blocks exhausted work", as
       (parent_task_id,assigned_role,title,objective,expected_output,created_by,status)
       VALUES (${exhaustedReviseParent.id},'seo','Exhausted QA specialist','Evidence','Evidence','integration-test','done')
       RETURNING id`;
-    await sql`INSERT INTO agent_artifacts (task_id,created_by,artifact_type,title,content)
-      VALUES (${exhaustedReviseSpecialist.id},'seo','result','Evidence','Evidence still needs correction')`;
+    const [exhaustedArtifact] = await sql`INSERT INTO agent_artifacts (task_id,created_by,artifact_type,title,content)
+      VALUES (${exhaustedReviseSpecialist.id},'seo','result','Evidence','Evidence still needs correction') RETURNING id`;
     const [exhaustedQa] = await sql`INSERT INTO agent_tasks
-      (parent_task_id,assigned_role,title,objective,expected_output,created_by,status)
-      VALUES (${exhaustedReviseParent.id},'qa_security','Exhausted QA review','Review evidence','Verdict','supervisor','done')
+      (parent_task_id,assigned_role,title,objective,expected_output,acceptance_criteria,created_by,status)
+      VALUES (${exhaustedReviseParent.id},'qa_security','Exhausted QA review',
+        ${"REVIEW_ONLY_ARTIFACT_IDS: [" + exhaustedArtifact.id + "]\\nReview exact artifact list."},
+        'Verdict','[]'::jsonb,'supervisor','done')
       RETURNING id`;
     await sql`INSERT INTO agent_artifacts (task_id,created_by,artifact_type,title,content)
-      VALUES (${exhaustedQa.id},'qa_security','review','QA verdict','VERDICT: REVISE\\nRequired correction is still missing')`;
+      VALUES (${exhaustedQa.id},'qa_security','review','QA verdict',
+        ${"REVIEWED_ARTIFACT_IDS: [" + exhaustedArtifact.id + "]\\nVERDICT: REVISE\\nRequired correction is still missing"})`;
 
     const [deadParent] = await sql`INSERT INTO agent_tasks
       (assigned_role,title,objective,expected_output,created_by,status)
