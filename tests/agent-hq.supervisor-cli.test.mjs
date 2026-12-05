@@ -464,6 +464,112 @@ test("Agent HQ worker refuses all model calls while the budget is disabled", asy
 });
 
 
+
+test("Agent HQ blocks empty parents and independently QA-checks self-completed results", async () => {
+  assert.ok(databaseUrl, "Set AGENT_HQ_TEST_DATABASE_URL to a disposable PostgreSQL database.");
+  assert.ok(supervisorUrl && qaUrl, "Missing isolated Supervisor or QA test login.");
+  assert.notEqual(databaseUrl, process.env.DATABASE_URL, "Test database must not equal DATABASE_URL.");
+  const sql = postgres(databaseUrl, { max: 4, idle_timeout: 5 });
+  const marker = randomUUID();
+  const parentIds = [];
+  let previousBudget;
+  try {
+    [previousBudget] = await sql`SELECT * FROM agent_budget_config WHERE id=1`;
+    await sql`UPDATE agent_budget_config SET enabled=true,
+      daily_cap_microusd=100000000,monthly_cap_microusd=100000000,
+      per_run_cap_microusd=10000000,input_price_per_million_microusd=1000,
+      output_price_per_million_microusd=1000,web_search_price_microusd_per_call=0 WHERE id=1`;
+
+    const [emptyParent] = await sql`INSERT INTO agent_tasks
+      (assigned_role,title,objective,expected_output,acceptance_criteria,created_by,status)
+      VALUES ('coordinator',${"Empty parent " + marker},'Must not report empty work as complete',
+        'A real result artifact','["A result artifact is required"]'::jsonb,'integration-test','review')
+      RETURNING id`;
+    parentIds.push(emptyParent.id);
+
+    const [selfParent] = await sql`INSERT INTO agent_tasks
+      (assigned_role,title,objective,expected_output,acceptance_criteria,created_by,status)
+      VALUES ('coordinator',${"Self complete " + marker},'Complete without delegation and persist a real result',
+        'A self-contained result','["Persist a non-empty result artifact"]'::jsonb,'integration-test','review')
+      RETURNING id`;
+    parentIds.push(selfParent.id);
+    const [selfArtifact] = await sql`INSERT INTO agent_artifacts
+      (task_id,created_by,artifact_type,title,content)
+      VALUES (${selfParent.id},'coordinator','result','Self-completed result',
+        ${"SELF_COMPLETE_RESULT_MARKER " + marker + ": objective met with a persisted result."})
+      RETURNING id`;
+
+    const first = runNode("scripts/agent-hq-supervisor.mjs", ["--once"], { DATABASE_URL: supervisorUrl });
+    assert.equal(first.status, 0, first.stderr || first.stdout);
+
+    const [emptyState] = await sql`SELECT status FROM agent_tasks WHERE id=${emptyParent.id}`;
+    assert.equal(emptyState.status, "blocked", "An empty parent with no result must never become done.");
+    const [emptyNotice] = await sql`SELECT body FROM agent_messages
+      WHERE task_id=${emptyParent.id} AND from_role='supervisor' AND kind='status'
+      ORDER BY id DESC LIMIT 1`;
+    assert.match(emptyNotice?.body || "", /no valid self-completion result/i);
+
+    const [qa] = await sql`SELECT id,status,objective FROM agent_tasks
+      WHERE parent_task_id=${selfParent.id} AND assigned_role='qa_security'`;
+    assert.ok(qa, "A coordinator-owned result without child tasks must still pass independent QA.");
+    assert.equal(qa.status, "queued");
+    assert.ok(qa.objective.includes("REVIEW_ONLY_ARTIFACT_IDS: [" + selfArtifact.id + "]"));
+    await sql`UPDATE agent_tasks SET priority=-2147483648 WHERE id=${qa.id}`;
+    const [grant] = await sql`SELECT access_reason FROM agent_task_access
+      WHERE task_id=${selfParent.id} AND principal='qa_security'`;
+    assert.equal(grant?.access_reason, "qa_review", "QA must receive scoped access to the self-completion result.");
+
+    const qaRun = runNode("scripts/agent-hq-worker.mjs", ["--once"], {
+      DATABASE_URL: qaUrl,
+      AGENT_ROLE: "qa_security",
+      AGENT_WORKER_ID: "test-qa_security",
+      OPENAI_API_KEY: "test-key-never-used",
+      AGENT_MODEL: "gpt-4.1-mini",
+      AGENT_WEB_SEARCH_ENABLED: "false",
+      AGENT_HQ_TEST_RESPONSES_JSON: JSON.stringify({
+        output: [{
+          type: "message",
+          content: [{ type: "output_text", text: "REVIEWED_ARTIFACT_IDS: [" + selfArtifact.id + "]\\nVERDICT: PASS\\nIndependently verified SELF_COMPLETE_RESULT_MARKER " + marker }]
+        }],
+        usage: { input_tokens: 0, output_tokens: 0 }
+      }),
+      AGENT_HQ_TEST_EXPECT_INPUT_JSON: JSON.stringify([String(selfArtifact.id), "SELF_COMPLETE_RESULT_MARKER " + marker])
+    });
+    assert.equal(qaRun.status, 0, qaRun.stderr || qaRun.stdout);
+
+    const finalSupervisor = runNode("scripts/agent-hq-supervisor.mjs", ["--once"], { DATABASE_URL: supervisorUrl });
+    assert.equal(finalSupervisor.status, 0, finalSupervisor.stderr || finalSupervisor.stdout);
+    const [finalState] = await sql`SELECT status FROM agent_tasks WHERE id=${selfParent.id}`;
+    assert.equal(finalState.status, "done");
+    const [consolidated] = await sql`SELECT content FROM agent_artifacts
+      WHERE task_id=${selfParent.id} AND artifact_type='consolidated' ORDER BY id DESC LIMIT 1`;
+    assert.match(consolidated?.content || "", /SELF_COMPLETE_RESULT_MARKER/);
+    assert.match(consolidated?.content || "", /VERDICT: PASS/);
+    assert.ok(consolidated.content.includes("REVIEWED_ARTIFACT_IDS: [" + selfArtifact.id + "]"));
+  } finally {
+    for (const parentId of parentIds) {
+      const children = await sql`SELECT id FROM agent_tasks WHERE parent_task_id=${parentId}`;
+      const taskIds = [parentId, ...children.map(row => row.id)];
+      await sql`DELETE FROM agent_budget_ledger WHERE reservation_id IN
+        (SELECT id FROM agent_budget_reservations WHERE task_id=ANY(${taskIds}::bigint[]))`;
+      await sql`DELETE FROM agent_budget_settlements WHERE reservation_id IN
+        (SELECT id FROM agent_budget_reservations WHERE task_id=ANY(${taskIds}::bigint[]))`;
+      await sql`DELETE FROM agent_budget_reservations WHERE task_id=ANY(${taskIds}::bigint[])`;
+      await sql`DELETE FROM agent_messages WHERE task_id=ANY(${taskIds}::bigint[])`;
+      await sql`DELETE FROM agent_runs WHERE task_id=ANY(${taskIds}::bigint[])`;
+      await sql`DELETE FROM agent_tasks WHERE id=ANY(${taskIds}::bigint[])`;
+    }
+    if (previousBudget) await sql`UPDATE agent_budget_config SET enabled=${previousBudget.enabled},
+      daily_cap_microusd=${previousBudget.daily_cap_microusd},
+      monthly_cap_microusd=${previousBudget.monthly_cap_microusd},
+      per_run_cap_microusd=${previousBudget.per_run_cap_microusd},
+      input_price_per_million_microusd=${previousBudget.input_price_per_million_microusd},
+      output_price_per_million_microusd=${previousBudget.output_price_per_million_microusd},
+      web_search_price_microusd_per_call=${previousBudget.web_search_price_microusd_per_call} WHERE id=1`;
+    await sql.end({ timeout: 5 });
+  }
+});
+
 test("Agent HQ supervisor does not create duplicate QA tasks on repeated passes", async () => {
   assert.ok(databaseUrl, "Set AGENT_HQ_TEST_DATABASE_URL to a disposable PostgreSQL database.");
   assert.ok(supervisorUrl, "Missing isolated supervisor test login.");
