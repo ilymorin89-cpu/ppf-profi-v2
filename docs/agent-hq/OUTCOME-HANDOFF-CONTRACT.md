@@ -9,9 +9,21 @@
 
 Agent startup, a successful worker run, an artifact row, or a completed parent task are not individually proof that a business objective was achieved. Existing E2E and capability benchmarks cover important technical and synthetic behavior, but must not be presented as evidence of real-world business quality.
 
-The local eight-role workflow and hosted 19-role Agent HQ are separate runtimes. A result in one does not certify the other. This contract creates shared vocabulary and acceptance criteria without merging their registries, credentials, databases, or deployment paths.
+The local eight-role workflow and hosted 19-role Agent HQ are separate runtimes. A result in one does not certify the other. This contract creates shared vocabulary and acceptance criteria without merging their registries, credentials, databases, or deployment paths. It is an audit-and-integration specification, not a proposal to create parallel subsystems. The first deliverable is a factual inventory of what exists and which runtime actually invokes it.
 
-## 1. Required task outcome envelope
+## 1. First gate: architecture and integration inventory
+
+Before implementing any contract or adding tables, document the existing flow separately for local and hosted runtimes. Trace the actual code path from task creation through dispatch, worker execution, artifact persistence, handoff, QA, Supervisor finalization, and dashboard rendering. Include exact modules/functions, database entities and constraints, state transitions, tests, and runtime entry points. Distinguish implemented-and-used, implemented-but-unwired, test-only, and proposed.
+
+### Single authoritative task state
+
+Identify the existing canonical owner of task state and its allowed transition function. Dashboard, Coordinator, Supervisor, worker, and local scheduler must not independently invent or overwrite status. If multiple writers exist, fix their use of the existing state-transition API before adding new states or services. Dashboard should be a projection, not a second state authority. Any state-owner decision must be supported by code references and tests, not inferred from naming.
+
+### Canonical result and lineage
+
+Identify the current canonical artifact/result store. Reuse its IDs and relationships where possible. A handoff trace must resolve task ID, run ID, producer role, artifact ID/version, parent artifact, recipient, consumer acknowledgment/consumption, QA result, and next action. Do not introduce a second result store if existing artifacts can carry this lineage.
+
+## 2. Required task outcome envelope
 
 Every business task should produce a validated outcome envelope, persisted as a versioned artifact (reuse the existing artifact mechanism where suitable; do not create a parallel storage table without a schema audit).
 
@@ -55,7 +67,7 @@ The example is illustrative, not an approved database schema. IDs and timestamps
 - `failed` must contain a machine-readable failure category and safe diagnostic reference.
 - Never convert missing evidence, an empty output, or an unexecuted step into success.
 
-## 2. Objective-specific success criteria
+## 3. Objective-specific success criteria
 
 Before execution, Controller must persist a task definition or immutable task snapshot containing:
 - objective and business pipeline (`client_orders`, `partner_opportunities`, `vacancies`, or other named pipeline);
@@ -69,7 +81,7 @@ Before execution, Controller must persist a task definition or immutable task sn
 
 If no acceptance criteria exist, task creation should request clarification or use a safe, explicit default contract—not silently infer a high-impact business goal.
 
-## 3. Durable handoff protocol
+## 4. Durable handoff protocol
 
 A handoff is a state transition, not a prompt string or dashboard notification.
 
@@ -85,18 +97,22 @@ Required lifecycle:
 
 Message kinds should remain compatible with the existing enum and migration contract. Add kinds only after inspecting the current database constraints, worker code, and migration history.
 
-### Idempotency and recovery
+### Idempotency and recovery — audit before extending
 
-- Every externally retried handoff uses a stable idempotency key derived from task, run, sender, recipient, and logical handoff step.
-- Duplicate delivery must not create duplicate child tasks, artifacts, approvals, or business leads.
-- A retry must distinguish transient, permanent, permission, validation, and timeout failures.
-- Exhausted retries go to a visible dead-letter/recovery state with reason, attempt count, and replay eligibility.
+First inspect the current PostgreSQL task queue, worker lease/heartbeat, Supervisor, local scheduler, retry rules, and failure states. Determine whether recovery/dead-letter/idempotency already exist and whether the local runtime is simply not wired to them. Reuse the current mechanism if it meets these requirements; repair integration and tests instead of adding a parallel queue or recovery service.
+
+- Retried handoffs must use or be assigned a stable idempotency key derived from task/run/sender/recipient/logical step.
+- Duplicate delivery must not create duplicate child tasks, artifacts, approvals, or leads.
+- Retry categories must distinguish transient, permanent, permission, validation, and timeout failures.
+- Exhausted retries must be visible with reason, attempt count, and replay eligibility in the existing state model (or a reviewed extension if genuinely absent).
 - Replay must not repeat non-idempotent external actions without owner approval.
-- A task lease/heartbeat expiry is not proof of failure or success; recovery must inspect durable state before re-queuing.
+- Lease/heartbeat expiry is not proof of failure or success; inspect durable state before re-queueing.
 
-## 4. Evidence and provenance contract
+## 5. Evidence and provenance contract — reuse current source model
 
-Reuse the existing B2B Q0–Q4 evidence policy and extend it only through reviewed, versioned changes. For each source-backed claim store:
+Inventory the existing B2B source/evidence fields, Q0–Q4 policy, candidate/lead records, artifacts, and deduplication logic. Identify which entity is canonical and whether the existing model can satisfy these requirements. Do not create a new Evidence Registry or parallel source of truth unless the audit proves a specific missing capability and the change is reviewed.
+
+Reuse the existing B2B Q0–Q4 evidence policy and extend it only through reviewed, versioned changes. For each source-backed claim, ensure the canonical existing record or artifact can resolve:
 - canonical source URL or safe source identifier;
 - source class and original publisher;
 - publication/update date, checked-at timestamp, and status/deadline when relevant;
@@ -109,7 +125,7 @@ A lead's numeric score cannot override evidence state. Q0/Q1, unknown status, st
 
 Do not store scraped full pages or sensitive personal data by default. Store the minimum excerpt/metadata required to audit the claim and follow applicable retention policy.
 
-## 5. Independent QA gates
+## 6. Independent QA gates
 
 QA must evaluate the artifact, not just the worker's self-report. Minimum checks:
 - schema and required fields valid;
@@ -124,7 +140,7 @@ QA must evaluate the artifact, not just the worker's self-report. Minimum checks
 
 QA failures return a structured correction request to the responsible role, with bounded rework attempts. A QA pass is not a substitute for owner approval on commercial or external actions.
 
-## 6. Observability: one trace across the whole business cycle
+## 7. Observability: one trace across the whole business cycle
 
 Each task/run should expose a correlated trace:
 - task and parent/child IDs;
@@ -136,18 +152,11 @@ Each task/run should expose a correlated trace:
 - state transitions and retry reason;
 - final execution and business outcomes.
 
-Dashboard KPIs should distinguish:
-- tasks executed vs. outcomes achieved;
-- verified active leads vs. raw candidates;
-- source coverage and freshness;
-- QA pass/fail and rework rate;
-- handoff acknowledgment/consumption rate;
-- duplicate rate;
-- owner-approved actions and actual conversion feedback.
+First inspect the dashboard's existing data contracts and metrics before adding widgets or tables. A single trace should be reconstructed from the current canonical task, message, artifact, evidence and QA records.
 
-Do not report generated leads, messages, or task count as revenue or sales.
+After the workflow is reliable, business metrics may include verified-lead QA rate, duplicates, owner contact/reply, quote conversion, paid conversion, response latency, and attributable operating/model cost. Do not publish cost-per-lead or conversion rates until denominators, attribution, source coverage, and owner feedback are available and reconciled. Do not report generated leads, messages, or task count as revenue or sales.
 
-## 7. Business feedback loop (approved, not automatic)
+## 8. Business feedback loop (approved, not automatic)
 
 After owner action, capture a minimal outcome event: reviewed, contacted (only if owner-authorized), replied, qualified, quote requested, won/lost, or unknown, plus reason and date where available.
 
@@ -162,7 +171,7 @@ Learning pipeline:
 
 Never auto-promote a model-generated explanation to approved memory. Synthetic benchmark results and real business outcomes must be reported separately.
 
-## 8. Runtime boundaries and rollout order
+## 9. Runtime boundaries and rollout order
 
 - Keep local `b2b_partnerships` and hosted 19-role registry separate.
 - Do not assume the PR #203 curriculum is active until local runtime wiring and supervised replay are verified.
@@ -171,42 +180,42 @@ Never auto-promote a model-generated explanation to approved memory. Synthetic b
 - Keep the current PR stack ordered; do not merge a stacked child independently of its base.
 - First implementation must be deterministic and offline, with no paid calls and no live prospecting.
 
-Suggested rollout:
-A. Audit current task/artifact/message lifecycle and identify gaps (code references + current tests).
-B. Add pure schema validator and unit tests for outcome envelope.
-C. Add handoff artifact-reference and acknowledgment tests against existing message/store API.
-D. Add recovery/idempotency tests and bounded retry behavior.
-E. Add one deterministic cross-role business scenario with injected fixtures.
-F. Add QA/outcome reconciliation and observability.
-G. Wire local runtime separately; run supervised read-only replay.
-H. Only after explicit review, connect real sources and owner-approved external actions.
+Revised rollout — no subsystem-first implementation:
+A. Produce a code-referenced integration map for hosted and local runtimes separately; inspect task-state writers, artifact/result stores, message contracts, QA, queue recovery, dashboard and tests.
+B. Mark each capability implemented-and-used / implemented-but-unwired / test-only / absent. Select the existing canonical state owner and result store based on code evidence.
+C. Identify the smallest integration defect that explains the failed local handoff or false completion; add a regression test before changing behavior.
+D. Add/adjust the outcome contract using the existing task/artifact model. Introduce schema or migration only if a documented gap cannot be represented safely in current entities.
+E. Run one deterministic, no-egress, no-paid-call, end-to-end business fixture: Discovery → Qualification → Independent QA → Commercial Analysis → CRM/card artifact (write only to test fixture) → Owner Decision → feedback event. Verify each role consumes the prior artifact and exact version, QA rejection returns to the correct owner, and Supervisor closes only after required gates.
+F. Inspect current recovery/retry and evidence-source capabilities; repair wiring first, extend only proven gaps.
+G. Validate local runtime independently from hosted 19-role runtime; do not infer parity.
+H. After deterministic proof and explicit approval, supervised read-only real-source replay; external actions remain separately gated.
 
-## 9. Required test matrix
+## 10. Required test matrix
 
-The implementation is not ready until tests cover at least:
+The first acceptance test is one complete trace—not a broad collection of disconnected unit tests. Its fixture should contain a seeded candidate/source, a discovery artifact, qualification result, QA findings, commercial analysis, a CRM/lead artifact in an isolated test store, owner decision and feedback. Assert exact artifact lineage and that each downstream role demonstrably reads/uses the referenced version.
+
+Then add targeted regression cases:
 1. completed execution with achieved outcome and evidence;
-2. completed execution with zero verified leads and sufficient source coverage;
-3. empty output caused by skipped search => incomplete, not no-op success;
-4. stale/closed tender excluded from active count;
-5. vacancy/job seeker/provider classified outside client-order pipeline;
-6. missing or malformed evidence reference fails QA;
-7. child receives exact artifact version and records consumption;
-8. duplicate handoff is idempotent;
-9. crash after message persistence recovers without duplicate child;
-10. child rejection/timeout is visible to parent;
-11. retry budget exhaustion enters dead-letter state;
-12. parent cannot close before required child/QA gates;
-13. QA rejection triggers bounded correction and revalidation;
-14. owner approval is required for outbound contact or CRM mutation;
-15. no-egress deterministic test proves no network or paid provider call;
-16. local runtime test does not accidentally register its role in hosted 19-role registry;
-17. outcome metrics reconcile to persisted artifact records;
-18. secrets and raw customer-sensitive content do not appear in logs.
+2. verified zero leads after recorded source coverage vs. skipped/unavailable search (distinct outcomes);
+3. stale/closed tender excluded from active count;
+4. vacancy/job seeker/provider separated from client-order pipeline;
+5. invalid evidence reference fails QA;
+6. duplicate handoff and retry do not duplicate child/artifact/lead;
+7. crash/restart resumes using existing recovery without duplicate work;
+8. child rejection/timeout is visible to parent;
+9. parent cannot close before required child and QA gates;
+10. QA rejection returns for bounded correction and revalidation;
+11. owner approval gates outbound contact or CRM mutation;
+12. no-egress test proves no network or paid provider call;
+13. local runtime does not register its role in hosted registry;
+14. final metrics reconcile to canonical persisted records;
+15. logs contain no secrets or unnecessary sensitive customer data.
 
-## 10. Definition of done
+## 11. Definition of done
 
-- Contract version and compatibility rules documented.
-- Implementation reuses existing storage and security boundaries or includes reviewed migration rationale.
+- Integration map cites exact code paths and current tests; runtime capability status is evidence-based.
+- One authoritative task-state owner and canonical result/artifact store are identified and enforced.
+- Contract version and compatibility rules documented; implementation reuses existing storage and security boundaries or includes reviewed migration rationale.
 - Unit, integration, failure/recovery, and deterministic E2E tests pass in CI.
 - Test report explicitly states synthetic/offline vs. real-source validation.
 - One cross-role trace proves producer → artifact → consumer acknowledgment → QA → Supervisor final outcome.
@@ -214,4 +223,4 @@ The implementation is not ready until tests cover at least:
 - Local runtime wiring is tested independently.
 - No production/staging migration or deployment occurs as part of this work without separate approval.
 
-**Current status:** specification only. No claim that this contract is implemented or active in either runtime.
+**Current status:** revised specification only. PR #204 is documentation-only; no claim that the contract is implemented or active in either runtime. This revision explicitly prioritizes audit and integration over adding components.
