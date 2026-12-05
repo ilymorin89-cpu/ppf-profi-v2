@@ -224,8 +224,10 @@ test("Agent HQ routes QA REVISE through coordinator revision and a fresh QA PASS
       (parent_task_id,assigned_role,title,objective,expected_output,created_by,status)
       VALUES (${parentId},'seo','Initial SEO evidence','Initial evidence','Evidence','integration-test','done')
       RETURNING id`;
-    await sql`INSERT INTO agent_artifacts (task_id,created_by,artifact_type,title,content)
-      VALUES (${firstSpecialist.id},'seo','result','Initial SEO evidence','Initial evidence; missing required page-level proof')`;
+    const [firstArtifact] = await sql`INSERT INTO agent_artifacts (task_id,created_by,artifact_type,title,content)
+      VALUES (${firstSpecialist.id},'seo','result','Initial SEO evidence',
+        'STALE_V1_ARTIFACT_MARKER: initial evidence; missing required page-level proof')
+      RETURNING id`;
 
     const firstSupervisor = runNode("scripts/agent-hq-supervisor.mjs", ["--once"], { DATABASE_URL: supervisorUrl });
     assert.equal(firstSupervisor.status, 0, firstSupervisor.stderr || firstSupervisor.stdout);
@@ -235,7 +237,7 @@ test("Agent HQ routes QA REVISE through coordinator revision and a fresh QA PASS
     await sql`UPDATE agent_tasks SET status='done',completed_at=now() WHERE id=${firstQa.id}`;
     await sql`INSERT INTO agent_artifacts (task_id,created_by,artifact_type,title,content)
       VALUES (${firstQa.id},'qa_security','review','Initial QA verdict',
-        ${"VERDICT: REVISE\\nMissing page-level evidence; request revised specialist work for " + marker})`;
+        ${"REVIEWED_ARTIFACT_IDS: [" + firstArtifact.id + "]\\nVERDICT: REVISE\\nMissing page-level evidence; request revised specialist work for " + marker})`;
 
     const revisePass = runNode("scripts/agent-hq-supervisor.mjs", ["--once"], { DATABASE_URL: supervisorUrl });
     assert.equal(revisePass.status, 0, revisePass.stderr || revisePass.stdout);
@@ -303,13 +305,18 @@ test("Agent HQ routes QA REVISE through coordinator revision and a fresh QA PASS
     assert.equal(seoRun.status, 0, seoRun.stderr || seoRun.stdout);
     const [revisedDone] = await sql`SELECT status FROM agent_tasks WHERE id=${revisedSpecialist.id}`;
     assert.equal(revisedDone.status, "done");
+    const [revisedArtifact] = await sql`SELECT id,content FROM agent_artifacts
+      WHERE task_id=${revisedSpecialist.id} AND artifact_type='result' ORDER BY id DESC LIMIT 1`;
+    assert.ok(revisedArtifact, "Revised SEO worker must persist its new result artifact.");
 
     const revisionSupervisor = runNode("scripts/agent-hq-supervisor.mjs", ["--once"], { DATABASE_URL: supervisorUrl });
     assert.equal(revisionSupervisor.status, 0, revisionSupervisor.stderr || revisionSupervisor.stdout);
-    const qaRows = await sql`SELECT id,status,created_at FROM agent_tasks
+    const qaRows = await sql`SELECT id,status,created_at,objective FROM agent_tasks
       WHERE parent_task_id=${parentId} AND assigned_role='qa_security' ORDER BY created_at,id`;
     assert.equal(qaRows.length, 2, "Supervisor must create a fresh QA task after revised specialist work completes");
     assert.equal(qaRows[1].status, "queued");
+    assert.ok(qaRows[1].objective.includes("REVIEW_ONLY_ARTIFACT_IDS: [" + revisedArtifact.id + "]"));
+    assert.ok(!qaRows[1].objective.includes("REVIEW_ONLY_ARTIFACT_IDS: [" + firstArtifact.id + "]"));
     const grants = await sql`SELECT principal,access_reason FROM agent_task_access WHERE task_id=${revisedSpecialist.id}`;
     assert.ok(grants.some(row => row.principal === "qa_security" && row.access_reason === "qa_review"));
 
@@ -323,10 +330,12 @@ test("Agent HQ routes QA REVISE through coordinator revision and a fresh QA PASS
       AGENT_HQ_TEST_RESPONSES_JSON: JSON.stringify({
         output: [{
           type: "message",
-          content: [{ type: "output_text", text: "VERDICT: PASS\\nReviewed revised specialist evidence " + marker + "; prior blocker resolved." }]
+          content: [{ type: "output_text", text: "REVIEWED_ARTIFACT_IDS: [" + revisedArtifact.id + "]\\nVERDICT: PASS\\nReviewed REVISED_SEO_EVIDENCE_MARKER " + marker + "; prior blocker resolved." }]
         }],
         usage: { input_tokens: 0, output_tokens: 0 }
-      })
+      }),
+      AGENT_HQ_TEST_EXPECT_INPUT_JSON: JSON.stringify([String(revisedArtifact.id), "REVISED_SEO_EVIDENCE_MARKER " + marker]),
+      AGENT_HQ_TEST_FORBID_INPUT_JSON: JSON.stringify(["STALE_V1_ARTIFACT_MARKER"])
     });
     assert.equal(qaRun.status, 0, qaRun.stderr || qaRun.stdout);
     const finalSupervisor = runNode("scripts/agent-hq-supervisor.mjs", ["--once"], { DATABASE_URL: supervisorUrl });
@@ -337,7 +346,11 @@ test("Agent HQ routes QA REVISE through coordinator revision and a fresh QA PASS
     const [consolidated] = await sql`SELECT content FROM agent_artifacts
       WHERE task_id=${parentId} AND artifact_type='consolidated' ORDER BY created_at DESC LIMIT 1`;
     assert.ok(consolidated);
-    assert.match(consolidated.content, new RegExp("Revised SEO evidence " + marker));
+    assert.match(consolidated.content, new RegExp("REVISED_SEO_EVIDENCE_MARKER " + marker));
+    assert.doesNotMatch(consolidated.content, /STALE_V1_ARTIFACT_MARKER/,
+      "The final QA-approved consolidation must exclude the superseded SEO v1 artifact.");
+    assert.ok(consolidated.content.includes("REVIEWED_ARTIFACT_IDS: [" + revisedArtifact.id + "]"),
+      "Consolidation must preserve the exact reviewed Artifact ID list.");
     assert.match(consolidated.content, /VERDICT: PASS/);
   } finally {
     if (parentId) {
