@@ -144,7 +144,7 @@ function outputText(response) {
 }
 
 function parseReviewOnlyArtifactIds(task) {
-  if (task?.assigned_role !== "qa_security") return null;
+  if (role !== "qa_security") return null;
   const match = String(task.objective || "").match(/REVIEW_ONLY_ARTIFACT_IDS\s*:\s*(\[[^\r\n]*\])/i);
   if (!match) return null;
   let parsed;
