@@ -29,12 +29,12 @@ function parsePositiveIdList(value) {
 }
 
 function reviewOnlyArtifactIds(objective) {
-  const match = String(objective || "").match(/REVIEW_ONLY_ARTIFACT_IDS\\s*:\\s*(\\[[^\\r\\n]*\\])/i);
+  const match = String(objective || "").match(/REVIEW_ONLY_ARTIFACT_IDS\s*:\s*(\[[^\r\n]*\])/i);
   return match ? parsePositiveIdList(match[1]) : null;
 }
 
 function reviewedArtifactIds(content) {
-  const match = String(content || "").match(/REVIEWED_ARTIFACT_IDS\\s*:\\s*(\\[[^\\r\\n]*\\])/i);
+  const match = String(content || "").match(/REVIEWED_ARTIFACT_IDS\s*:\s*(\[[^\r\n]*\])/i);
   return match ? parsePositiveIdList(match[1]) : null;
 }
 
@@ -150,7 +150,7 @@ async function supervise() {
           WHERE task_id=${qa.id} AND artifact_type IN ('result','review')
           ORDER BY created_at DESC,id DESC LIMIT 1`;
         const qaContent = qaArtifact?.content || "";
-        const verdict = qaContent.match(/VERDICT\\s*:\\s*(PASS|REVISE)/i)?.[1]?.toUpperCase();
+        const verdict = qaContent.match(/VERDICT\s*:\s*(PASS|REVISE)/i)?.[1]?.toUpperCase();
         const expectedIds = reviewOnlyArtifactIds(qa.objective);
         const actualIds = reviewedArtifactIds(qaContent);
         if (!qaArtifact?.id || !sameIdList(expectedIds, actualIds)) {
