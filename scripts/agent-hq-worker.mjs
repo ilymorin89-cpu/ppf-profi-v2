@@ -160,6 +160,17 @@ function parseReviewOnlyArtifactIds(task) {
   return ids.sort((a,b) => a-b);
 }
 
+async function claimTestTarget(taskId) {
+  if (process.env.NODE_ENV !== "test" || !testStubMode) {
+    throw new Error("Targeted task claims are available only in deterministic test mode.");
+  }
+  const [task] = await sql`SELECT * FROM public.agent_task_claim(${workerId})`;
+  if (!task || Number(task.id) !== Number(taskId)) {
+    throw new Error("Targeted test task was not the next claimable task for this authenticated role; refusing to process another task.");
+  }
+  return task;
+}
+
 async function claim() {
   const [task] = await sql`SELECT * FROM public.agent_task_claim(${workerId})`;
   return task || null;
@@ -523,7 +534,10 @@ try {
   }
   const once = process.argv.includes("--once");
   while (!lifecycle.stopping) {
-    const task = await claim();
+    const requestedTestTaskId = process.env.AGENT_HQ_TEST_TASK_ID;
+    const task = requestedTestTaskId
+      ? await claimTestTarget(requestedTestTaskId)
+      : await claim();
     if (task) {
       try { await runTask(task); }
       catch (error) { console.error("Task setup failed; lease will expire and be recovered:", error instanceof Error ? error.message : error); }
