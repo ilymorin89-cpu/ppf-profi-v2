@@ -297,7 +297,7 @@ test("Agent HQ routes QA REVISE through coordinator revision and a fresh QA PASS
       AGENT_HQ_TEST_RESPONSES_JSON: JSON.stringify({
         output: [{
           type: "message",
-          content: [{ type: "output_text", text: "Revised SEO evidence " + marker + ": verified page-level crawl and metadata proof." }]
+          content: [{ type: "output_text", text: "REVISED_SEO_EVIDENCE_MARKER " + marker + ": verified page-level crawl and metadata proof." }]
         }],
         usage: { input_tokens: 0, output_tokens: 0 }
       })
@@ -315,6 +315,13 @@ test("Agent HQ routes QA REVISE through coordinator revision and a fresh QA PASS
       WHERE parent_task_id=${parentId} AND assigned_role='qa_security' ORDER BY created_at,id`;
     assert.equal(qaRows.length, 2, "Supervisor must create a fresh QA task after revised specialist work completes");
     assert.equal(qaRows[1].status, "queued");
+    // Isolate the exact revision QA task from any unrelated queued QA work.
+    const parkedQaTasks = await sql`SELECT id,priority FROM agent_tasks
+      WHERE assigned_role='qa_security' AND status='queued' AND id<>${qaRows[1].id}`;
+    if (parkedQaTasks.length) {
+      await sql`UPDATE agent_tasks SET priority=2147483647
+        WHERE id=ANY(${parkedQaTasks.map(item => item.id)}::bigint[])`;
+    }
     await sql`UPDATE agent_tasks SET priority=-2147483648 WHERE id=${qaRows[1].id}`;
     assert.ok(qaRows[1].objective.includes("REVIEW_ONLY_ARTIFACT_IDS: [" + revisedArtifact.id + "]"));
     assert.ok(!qaRows[1].objective.includes("REVIEW_ONLY_ARTIFACT_IDS: [" + firstArtifact.id + "]"));
@@ -340,6 +347,8 @@ test("Agent HQ routes QA REVISE through coordinator revision and a fresh QA PASS
       AGENT_HQ_TEST_FORBID_INPUT_JSON: JSON.stringify(["STALE_V1_ARTIFACT_MARKER"])
     });
     assert.equal(qaRun.status, 0, qaRun.stderr || qaRun.stdout);
+    assert.match(qaRun.stdout, /"status":"done"/,
+      "The targeted QA worker exited without completing its task. stdout: " + qaRun.stdout + " stderr: " + qaRun.stderr);
     const [qaRevisionDone] = await sql`SELECT status FROM agent_tasks WHERE id=${qaRows[1].id}`;
     assert.equal(qaRevisionDone.status, "done", "QA worker must complete the exact revision QA task before Supervisor consolidation.");
     const [qaRevisionArtifact] = await sql`SELECT id,content FROM agent_artifacts WHERE task_id=${qaRows[1].id} AND artifact_type='result' ORDER BY id DESC LIMIT 1`;
@@ -708,6 +717,11 @@ test("Agent HQ concurrent supervisors create one QA task and one scoped grant", 
       WHERE task_id=${specialistId} AND principal='qa_security' AND access_reason='qa_review'`;
     assert.equal(grants.length, 1, "Concurrent supervisor passes must issue exactly one QA grant.");
   } finally {
+    if (parkedQaTasks?.length) {
+      for (const parked of parkedQaTasks) {
+        await sql`UPDATE agent_tasks SET priority=${parked.priority} WHERE id=${parked.id}`;
+      }
+    }
     if (parentId) {
       await sql`DELETE FROM agent_tasks WHERE parent_task_id=${parentId}`;
       await sql`DELETE FROM agent_tasks WHERE id=${parentId}`;
