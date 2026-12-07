@@ -18,6 +18,31 @@ const lifecycle = createSupervisorLifecycle({
 process.once("SIGTERM", () => lifecycle.requestStop("SIGTERM"));
 process.once("SIGINT", () => lifecycle.requestStop("SIGINT"));
 
+function parsePositiveIdList(value) {
+  let parsed;
+  try { parsed = JSON.parse(value); } catch { return null; }
+  if (!Array.isArray(parsed) || parsed.length < 1 || parsed.length > 100 ||
+      parsed.some(item => !Number.isSafeInteger(Number(item)) || Number(item) < 1)) return null;
+  const ids = parsed.map(Number);
+  if (new Set(ids).size !== ids.length) return null;
+  return ids.sort((a, b) => a - b);
+}
+
+function reviewOnlyArtifactIds(objective) {
+  const match = String(objective || "").match(/REVIEW_ONLY_ARTIFACT_IDS\s*:\s*(\[[^\r\n]*\])/i);
+  return match ? parsePositiveIdList(match[1]) : null;
+}
+
+function reviewedArtifactIds(content) {
+  const match = String(content || "").match(/REVIEWED_ARTIFACT_IDS\s*:\s*(\[[^\r\n]*\])/i);
+  return match ? parsePositiveIdList(match[1]) : null;
+}
+
+function sameIdList(left, right) {
+  return Boolean(left && right && left.length === right.length &&
+    left.every((value, index) => value === right[index]));
+}
+
 async function supervise() {
   const recovered = await sql`SELECT * FROM public.agent_budget_recover_expired_tasks()`;
   for (const item of recovered) {
@@ -36,77 +61,155 @@ async function supervise() {
     await sql.begin(async tx => {
       const [locked] = await tx`SELECT id FROM agent_tasks WHERE id=${parent.id} AND status='review' FOR UPDATE`;
       if (!locked) return;
-      const children = await tx`SELECT id,assigned_role,status,created_at FROM agent_tasks WHERE parent_task_id=${parent.id} ORDER BY created_at,id`;
-      // The supervisor is the only component that grants cross-role visibility.
-      // Coordinator access is scoped to this parent's child tasks; QA access is
-      // added below only for specialist artifacts that QA must independently review.
+      const children = await tx`SELECT id,assigned_role,status,created_at,objective FROM agent_tasks
+        WHERE parent_task_id=${parent.id} ORDER BY created_at,id`;
       for (const child of children) {
         await tx`INSERT INTO agent_task_access (task_id,principal,access_reason)
           VALUES (${child.id},'coordinator','coordinator_oversight')
           ON CONFLICT (task_id,principal) DO NOTHING`;
       }
-      if (!children.length) {
-        await tx`UPDATE agent_tasks SET status='done',completed_at=now(),updated_at=now() WHERE id=${parent.id}`;
-        return;
-      }
+
       const qa = children.filter(child => child.assigned_role === 'qa_security').at(-1);
       const specialists = children.filter(child => child.assigned_role !== 'qa_security');
+
+      if (!children.length) {
+        const criteria = Array.isArray(parent.acceptance_criteria) ? parent.acceptance_criteria : [];
+        const [selfResult] = await tx`SELECT id FROM agent_artifacts
+          WHERE task_id=${parent.id} AND created_by='coordinator' AND artifact_type='result'
+            AND length(btrim(content))>0
+          ORDER BY created_at DESC,id DESC LIMIT 1`;
+        if (!selfResult || criteria.length === 0) {
+          await tx`UPDATE agent_tasks SET status='blocked',updated_at=now() WHERE id=${parent.id}`;
+          await tx`INSERT INTO agent_messages
+            (task_id,conversation_id,from_role,to_role,kind,body,idempotency_key)
+            VALUES (${parent.id},gen_random_uuid(),'supervisor','coordinator','status',
+              'Coordinator parent has no delegated tasks and no valid self-completion result with acceptance criteria. No work was verified; intervention is required.',
+              ${"supervisor-" + parent.id + "-empty-parent-blocked"})
+            ON CONFLICT (idempotency_key) DO NOTHING`;
+          return;
+        }
+      }
+
       if (specialists.some(child => !["done","dead_letter","blocked","cancelled"].includes(child.status))) return;
       if (specialists.some(child => child.status !== "done")) {
         await tx`UPDATE agent_tasks SET status='blocked',updated_at=now() WHERE id=${parent.id}`;
         await tx`INSERT INTO agent_messages
           (task_id,conversation_id,from_role,to_role,kind,body,idempotency_key)
-          VALUES (${parent.id},gen_random_uuid(),'supervisor','coordinator','status','One or more specialist tasks failed or were blocked. Parent task requires coordinator intervention.',${`supervisor-${parent.id}-blocked`}) ON CONFLICT (idempotency_key) DO NOTHING`;
+          VALUES (${parent.id},gen_random_uuid(),'supervisor','coordinator','status',
+            'One or more specialist tasks failed or were blocked. Parent task requires coordinator intervention.',
+            ${"supervisor-" + parent.id + "-blocked"})
+          ON CONFLICT (idempotency_key) DO NOTHING`;
         return;
       }
+
       if (!qa) {
+        const reviewTaskIds = specialists.length ? specialists.map(child => String(child.id)) : [String(parent.id)];
+        const resultArtifacts = await tx`SELECT id,task_id FROM agent_artifacts
+          WHERE task_id=ANY(${reviewTaskIds}::bigint[]) AND artifact_type='result' AND length(btrim(content))>0
+          ORDER BY task_id,id`;
+        const tasksWithResults = new Set(resultArtifacts.map(item => String(item.task_id)));
+        if (resultArtifacts.length === 0 || reviewTaskIds.some(id => !tasksWithResults.has(id))) {
+          await tx`UPDATE agent_tasks SET status='blocked',updated_at=now() WHERE id=${parent.id}`;
+          await tx`INSERT INTO agent_messages
+            (task_id,conversation_id,from_role,to_role,kind,body,idempotency_key)
+            VALUES (${parent.id},gen_random_uuid(),'supervisor','coordinator','status',
+              'Completed work has no persisted result artifact for every task in the QA scope. Parent completion was blocked.',
+              ${"supervisor-" + parent.id + "-missing-result-artifact"})
+            ON CONFLICT (idempotency_key) DO NOTHING`;
+          return;
+        }
+        const artifactIds = resultArtifacts.map(item => Number(item.id)).sort((a,b) => a-b);
+        const qaObjective = [
+          "Parent objective: " + parent.objective,
+          "Parent acceptance criteria: " + JSON.stringify(parent.acceptance_criteria || []),
+          "REVIEW_ONLY_ARTIFACT_IDS: " + JSON.stringify(artifactIds),
+          "Review only the listed result artifact IDs. Inspect each exact artifact, cite the IDs you reviewed, and do not use any other version.",
+          "Return REVIEWED_ARTIFACT_IDS: [JSON array of exact numeric artifact IDs reviewed], then VERDICT: PASS or VERDICT: REVISE with blockers."
+        ].join("\n");
         await tx`INSERT INTO agent_tasks
           (parent_task_id,assigned_role,title,objective,expected_output,acceptance_criteria,priority,created_by)
-          VALUES (${parent.id},'qa_security',${`Independent QA: ${parent.title}`},
-            ${`Parent objective: ${parent.objective}\nParent acceptance criteria: ${JSON.stringify(parent.acceptance_criteria || [])}\nIndependently review all specialist outputs for parent task ${parent.id}. Check factual support, completeness, contradictions, risks and whether each acceptance criterion is met. Send direct objections to coordinator using send_message. Return a verdict: PASS or REVISE, list blockers and cite artifact IDs. Do not approve unsupported claims.`},
-            'Independent verdict, blockers and artifact references','["Review every specialist artifact","Identify unsupported claims and missing evidence","Return PASS or REVISE verdict"]'::jsonb,20,'supervisor')
-          ON CONFLICT DO NOTHING`;
+          VALUES (${parent.id},'qa_security',${"Independent QA: " + parent.title},${qaObjective},
+            'Independent verdict, exact reviewed artifact IDs and blockers',
+            '["Review only the listed result artifact IDs","Cite exact artifact IDs reviewed","Return explicit PASS or REVISE verdict"]'::jsonb,
+            20,'supervisor')`;
         const [createdQa] = await tx`SELECT id FROM agent_tasks
           WHERE parent_task_id=${parent.id} AND assigned_role='qa_security'
-          ORDER BY created_at DESC LIMIT 1`;
+          ORDER BY created_at DESC,id DESC LIMIT 1`;
         if (createdQa) {
-          for (const specialist of specialists) {
+          for (const taskId of reviewTaskIds) {
             await tx`INSERT INTO agent_task_access (task_id,principal,access_reason)
-              VALUES (${specialist.id},'qa_security','qa_review')
+              VALUES (${taskId},'qa_security','qa_review')
               ON CONFLICT (task_id,principal) DO NOTHING`;
           }
         }
         return;
       }
+
       if (qa.status === "done") {
-        const [qaArtifact] = await tx`SELECT content FROM agent_artifacts WHERE task_id=${qa.id} ORDER BY created_at DESC LIMIT 1`;
-        const verdict = (qaArtifact?.content || "").match(/VERDICT\s*:\s*(PASS|REVISE)/i)?.[1]?.toUpperCase();
-        if (verdict !== "PASS") {
+        const [qaArtifact] = await tx`SELECT id,content FROM agent_artifacts
+          WHERE task_id=${qa.id} AND artifact_type IN ('result','review')
+          ORDER BY created_at DESC,id DESC LIMIT 1`;
+        const qaContent = qaArtifact?.content || "";
+        const verdict = qaContent.match(/VERDICT\s*:\s*(PASS|REVISE)/i)?.[1]?.toUpperCase();
+        const expectedIds = reviewOnlyArtifactIds(qa.objective);
+        const actualIds = reviewedArtifactIds(qaContent);
+        if (!qaArtifact?.id || !sameIdList(expectedIds, actualIds)) {
+          await tx`UPDATE agent_tasks SET status='blocked',updated_at=now() WHERE id=${parent.id}`;
+          await tx`INSERT INTO agent_messages
+            (task_id,conversation_id,from_role,to_role,kind,body,idempotency_key)
+            VALUES (${parent.id},gen_random_uuid(),'supervisor','coordinator','status',
+              'QA result is missing a valid REVIEWED_ARTIFACT_IDS list matching the exact artifact scope. Consolidation was blocked.',
+              ${"supervisor-" + parent.id + "-qa-artifact-manifest-invalid-" + qa.id})
+            ON CONFLICT (idempotency_key) DO NOTHING`;
+          return;
+        }
+
+        if (verdict === "REVISE") {
           const revisionTasks = specialists.filter(child =>
             new Date(child.created_at).getTime() > new Date(qa.created_at).getTime()
           );
-          if (verdict === "REVISE" && revisionTasks.length > 0) {
-            // Coordinator has submitted revised specialist work after the last QA.
-            // Wait until every specialist is complete (checked above), then create a fresh independent QA pass.
+          if (revisionTasks.length > 0) {
+            const revisionTaskIds = revisionTasks.map(child => String(child.id));
+            const revisionArtifacts = await tx`SELECT id,task_id FROM agent_artifacts
+              WHERE task_id=ANY(${revisionTaskIds}::bigint[]) AND artifact_type='result' AND length(btrim(content))>0
+              ORDER BY task_id,id`;
+            const tasksWithResults = new Set(revisionArtifacts.map(item => String(item.task_id)));
+            if (revisionArtifacts.length === 0 || revisionTaskIds.some(id => !tasksWithResults.has(id))) {
+              await tx`UPDATE agent_tasks SET status='blocked',updated_at=now() WHERE id=${parent.id}`;
+              await tx`INSERT INTO agent_messages
+                (task_id,conversation_id,from_role,to_role,kind,body,idempotency_key)
+                VALUES (${parent.id},gen_random_uuid(),'supervisor','coordinator','status',
+                  'Revision tasks completed without a result artifact for every revised task. Parent completion was blocked.',
+                  ${"supervisor-" + parent.id + "-revision-result-missing-" + qa.id})
+                ON CONFLICT (idempotency_key) DO NOTHING`;
+              return;
+            }
+            const revisionArtifactIds = revisionArtifacts.map(item => Number(item.id)).sort((a,b) => a-b);
+            const qaObjective = [
+              "Parent objective: " + parent.objective,
+              "Parent acceptance criteria: " + JSON.stringify(parent.acceptance_criteria || []),
+              "Previous QA task: " + qa.id,
+              "Previous QA findings: " + qaContent.slice(0,4000),
+              "REVIEW_ONLY_ARTIFACT_IDS: " + JSON.stringify(revisionArtifactIds),
+              "Review only the listed revised result artifact IDs. Do not inspect prior or superseded specialist artifacts.",
+              "Return REVIEWED_ARTIFACT_IDS: [JSON array of exact numeric artifact IDs reviewed], then VERDICT: PASS or VERDICT: REVISE with blockers."
+            ].join("\n");
             await tx`INSERT INTO agent_tasks
               (parent_task_id,assigned_role,title,objective,expected_output,acceptance_criteria,priority,created_by)
-              VALUES (${parent.id},'qa_security',${`Independent QA revision: ${parent.title}`},
-                ${`Previous QA task ${qa.id} returned REVISE. Re-review the complete specialist output set after Coordinator revision for parent task ${parent.id}. Prior QA findings: ${(qaArtifact?.content || "").slice(0,5000)}. Verify each acceptance criterion independently and return VERDICT: PASS or VERDICT: REVISE with blockers and artifact IDs.`},
-                'Independent revision verdict, blockers and artifact references',
-                '["Review all specialist artifacts created for this revision","Verify prior QA blockers are resolved","Return explicit PASS or REVISE verdict"]'::jsonb,20,'supervisor')
-              ON CONFLICT DO NOTHING`;
-            for (const specialist of specialists) {
+              VALUES (${parent.id},'qa_security',${"Independent QA revision: " + parent.title},${qaObjective},
+                'Independent revision verdict, exact reviewed artifact IDs and blockers',
+                '["Review only the listed revised result artifact IDs","Cite exact artifact IDs reviewed","Return explicit PASS or REVISE verdict"]'::jsonb,
+                20,'supervisor')`;
+            for (const taskId of revisionTaskIds) {
               await tx`INSERT INTO agent_task_access (task_id,principal,access_reason)
-                VALUES (${specialist.id},'qa_security','qa_review')
+                VALUES (${taskId},'qa_security','qa_review')
                 ON CONFLICT (task_id,principal) DO NOTHING`;
             }
             return;
           }
 
-          const objection = (qaArtifact?.content || "QA completed without a clear PASS verdict").slice(0,8000);
-          if (verdict === "REVISE" && Number(parent.attempts) < Number(parent.max_attempts)) {
-            // Requeue the coordinator parent so it can act on QA's objection.
-            // The next QA task is created only after new specialist tasks exist and finish.
+          const objection = qaContent.slice(0,8000);
+          if (Number(parent.attempts) < Number(parent.max_attempts)) {
             await tx`UPDATE agent_tasks SET status='queued',completed_at=NULL,updated_at=now() WHERE id=${parent.id}`;
           } else {
             await tx`UPDATE agent_tasks SET status='blocked',updated_at=now() WHERE id=${parent.id}`;
@@ -114,17 +217,47 @@ async function supervise() {
           await tx`INSERT INTO agent_messages
             (task_id,conversation_id,from_role,to_role,kind,body,idempotency_key)
             VALUES (${parent.id},gen_random_uuid(),'qa_security','coordinator','objection',
-              ${objection + (verdict === "REVISE" && Number(parent.attempts) < Number(parent.max_attempts)
-                ? "\\n\\nCoordinator task requeued. Create revised specialist tasks addressing the blockers before requesting another QA pass."
-                : "\\n\\nRevision limit reached or QA verdict invalid. Owner intervention is required.")},
-              ${`qa-${qa.id}-revision-required`})
+              ${objection + (Number(parent.attempts) < Number(parent.max_attempts)
+                ? "\n\nCoordinator task requeued. Create revised specialist tasks addressing the blockers before requesting another QA pass."
+                : "\n\nRevision limit reached. Owner intervention is required.")},
+              ${"qa-" + qa.id + "-revision-required"})
             ON CONFLICT (idempotency_key) DO NOTHING`;
           return;
         }
+
+        if (verdict !== "PASS") {
+          await tx`UPDATE agent_tasks SET status='blocked',updated_at=now() WHERE id=${parent.id}`;
+          await tx`INSERT INTO agent_messages
+            (task_id,conversation_id,from_role,to_role,kind,body,idempotency_key)
+            VALUES (${parent.id},gen_random_uuid(),'supervisor','coordinator','status',
+              'QA did not return an explicit PASS or REVISE verdict. Parent completion was blocked.',
+              ${"supervisor-" + parent.id + "-qa-verdict-invalid-" + qa.id})
+            ON CONFLICT (idempotency_key) DO NOTHING`;
+          return;
+        }
+
         const artifacts = await tx`SELECT a.id,a.created_by,a.artifact_type,a.title,a.content
-          FROM agent_artifacts a JOIN agent_tasks c ON c.id=a.task_id
-          WHERE c.parent_task_id=${parent.id} ORDER BY a.created_at`;
-        const summary = artifacts.map(a => `[Artifact ${a.id} | ${a.created_by} | ${a.title}]\n${a.content}`).join("\n\n");
+          FROM agent_artifacts a LEFT JOIN agent_tasks child ON child.id=a.task_id
+          WHERE (a.task_id=${parent.id} OR child.parent_task_id=${parent.id})
+            AND a.id=ANY(${actualIds}::bigint[]) AND a.artifact_type='result'
+          ORDER BY a.id`;
+        const resolvedIds = artifacts.map(item => Number(item.id)).sort((a,b) => a-b);
+        if (!sameIdList(actualIds, resolvedIds)) {
+          await tx`UPDATE agent_tasks SET status='blocked',updated_at=now() WHERE id=${parent.id}`;
+          await tx`INSERT INTO agent_messages
+            (task_id,conversation_id,from_role,to_role,kind,body,idempotency_key)
+            VALUES (${parent.id},gen_random_uuid(),'supervisor','coordinator','status',
+              'QA-approved artifact IDs no longer resolve to the exact parent result artifacts. Consolidation was blocked.',
+              ${"supervisor-" + parent.id + "-qa-artifacts-unresolved-" + qa.id})
+            ON CONFLICT (idempotency_key) DO NOTHING`;
+          return;
+        }
+        const summary = [
+          "QA artifact " + qaArtifact.id + " | task " + qa.id + " | verdict PASS",
+          qaContent,
+          "REVIEWED_ARTIFACT_IDS: " + JSON.stringify(actualIds),
+          ...artifacts.map(a => "[Artifact " + a.id + " | " + a.created_by + " | " + a.title + "]\n" + a.content)
+        ].join("\n\n");
         await tx`INSERT INTO agent_artifacts (task_id,created_by,artifact_type,title,content)
           VALUES (${parent.id},'supervisor','consolidated',${parent.title},${summary.slice(0,50000)})`;
         await tx`UPDATE agent_tasks SET status='done',completed_at=now(),updated_at=now() WHERE id=${parent.id}`;
