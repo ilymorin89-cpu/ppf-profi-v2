@@ -55,7 +55,7 @@ try {
   assert.deepEqual(actualRoles, [...expectedRoles].sort(),
     "Every expected worker role must have exactly one task");
   for (const row of rows) {
-    assert.ok(["done","review"].includes(row.status), row.assigned_role + " task did not complete");
+    assert.ok(["done","review"].includes(row.status), row.assigned_role + " task did not complete: " + JSON.stringify({status:row.status,run_status:row.run_status,provider:row.provider,cost:row.cost_microusd,artifacts:row.artifact_count,reservation:row.reservation_state,settlement:row.actual_cost_microusd}));
     assert.equal(row.provider, "test_stub", row.assigned_role + " must use only deterministic fixture mode");
     assert.equal(row.run_status, "succeeded", row.assigned_role + " run must succeed");
     assert.equal(Number(row.cost_microusd), 0, row.assigned_role + " cost must be zero");
