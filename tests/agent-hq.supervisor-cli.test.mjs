@@ -55,7 +55,6 @@ test("Agent HQ runs coordinator → SEO → QA → supervisor under separate Pos
   const marker = randomUUID();
   let parentId;
   let previousBudget;
-  let parkedQaTasks = [];
   try {
     [previousBudget] = await sql`SELECT * FROM agent_budget_config WHERE id=1`;
     await sql`UPDATE agent_budget_config SET enabled=true,
@@ -206,6 +205,7 @@ test("Agent HQ routes QA REVISE through coordinator revision and a fresh QA PASS
   const marker = randomUUID();
   let parentId;
   let previousBudget;
+  let parkedQaTasks = [];
   try {
     [previousBudget] = await sql`SELECT * FROM agent_budget_config WHERE id=1`;
     await sql`UPDATE agent_budget_config SET enabled=true,
