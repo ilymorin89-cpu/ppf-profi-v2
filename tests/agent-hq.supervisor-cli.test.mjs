@@ -372,6 +372,11 @@ test("Agent HQ routes QA REVISE through coordinator revision and a fresh QA PASS
       "Consolidation must preserve the exact reviewed Artifact ID list.");
     assert.match(consolidated.content, /VERDICT: PASS/);
   } finally {
+    if (parkedQaTasks.length) {
+      for (const parked of parkedQaTasks) {
+        await sql`UPDATE agent_tasks SET priority=${parked.priority} WHERE id=${parked.id}`;
+      }
+    }
     if (parentId) {
       const children = await sql`SELECT id FROM agent_tasks WHERE parent_task_id=${parentId}`;
       const taskIds = [parentId, ...children.map(row => row.id)];
@@ -718,11 +723,6 @@ test("Agent HQ concurrent supervisors create one QA task and one scoped grant", 
       WHERE task_id=${specialistId} AND principal='qa_security' AND access_reason='qa_review'`;
     assert.equal(grants.length, 1, "Concurrent supervisor passes must issue exactly one QA grant.");
   } finally {
-    if (parkedQaTasks?.length) {
-      for (const parked of parkedQaTasks) {
-        await sql`UPDATE agent_tasks SET priority=${parked.priority} WHERE id=${parked.id}`;
-      }
-    }
     if (parentId) {
       await sql`DELETE FROM agent_tasks WHERE parent_task_id=${parentId}`;
       await sql`DELETE FROM agent_tasks WHERE id=${parentId}`;
