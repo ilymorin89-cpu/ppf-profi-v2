@@ -219,8 +219,8 @@ jobs:
           TASK_IDS+=("$QA_TASK_ID")
           npm run agent-hq:simulate -- check coordinator
           npm run agent-hq:simulate -- run coordinator
-          # The deterministic coordinator fixture returns text rather than delegating.
-          # Move its completed task into review to exercise the supervisor's review pass.
+          # This coordinator fixture has no acceptance criteria. Move it to review and
+          # assert that Supervisor fails closed (blocked), rather than claiming completion.
           psql "$AGENT_HQ_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "UPDATE agent_tasks SET status='review',completed_at=NULL,updated_at=now() WHERE id=$COORDINATOR_TASK_ID;"
           npm run agent-hq:simulate -- check seo
           npm run agent-hq:simulate -- run seo
@@ -230,8 +230,12 @@ jobs:
           npm run agent-hq:simulate -- run supervisor
           for task_id in "${TASK_IDS[@]}"; do
             RESULT="$(psql "$AGENT_HQ_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc "SELECT t.status || '|' || (SELECT count(*) FROM agent_artifacts a WHERE a.task_id=t.id) || '|' || (SELECT count(*) FROM agent_runs r WHERE r.task_id=t.id AND r.status='succeeded' AND r.provider='test_stub' AND r.cost_microusd=0) FROM agent_tasks t WHERE t.id=$task_id;")"
-            if [ "$RESULT" != "done|1|1" ]; then
-              echo "Unexpected no-spend simulation result for task $task_id: $RESULT"
+            EXPECTED_STATUS="done"
+            if [ "$task_id" = "$COORDINATOR_TASK_ID" ]; then
+              EXPECTED_STATUS="blocked"
+            fi
+            if [ "$RESULT" != "$EXPECTED_STATUS|1|1" ]; then
+              echo "Unexpected no-spend simulation result for task $task_id (expected $EXPECTED_STATUS): $RESULT"
               exit 1
             fi
           done
