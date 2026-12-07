@@ -55,6 +55,7 @@ test("Agent HQ runs coordinator → SEO → QA → supervisor under separate Pos
   const marker = randomUUID();
   let parentId;
   let previousBudget;
+  let parkedQaTasks = [];
   try {
     [previousBudget] = await sql`SELECT * FROM agent_budget_config WHERE id=1`;
     await sql`UPDATE agent_budget_config SET enabled=true,
@@ -316,7 +317,7 @@ test("Agent HQ routes QA REVISE through coordinator revision and a fresh QA PASS
     assert.equal(qaRows.length, 2, "Supervisor must create a fresh QA task after revised specialist work completes");
     assert.equal(qaRows[1].status, "queued");
     // Isolate the exact revision QA task from any unrelated queued QA work.
-    const parkedQaTasks = await sql`SELECT id,priority FROM agent_tasks
+    parkedQaTasks = await sql`SELECT id,priority FROM agent_tasks
       WHERE assigned_role='qa_security' AND status='queued' AND id<>${qaRows[1].id}`;
     if (parkedQaTasks.length) {
       await sql`UPDATE agent_tasks SET priority=2147483647
