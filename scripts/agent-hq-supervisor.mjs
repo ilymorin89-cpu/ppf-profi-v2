@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { reviewLearningCandidatesForParent } from "./agent-learning.mjs";
 
 const databaseUrl = process.env.DATABASE_URL;
 const workerId = process.env.AGENT_SUPERVISOR_ID || `supervisor-${process.pid}`;
@@ -21,7 +22,12 @@ async function supervise() {
       if (!locked) return;
       const children = await tx`SELECT id,assigned_role,status FROM agent_tasks WHERE parent_task_id=${parent.id} ORDER BY id`;
       if (!children.length) {
-        await tx`UPDATE agent_tasks SET status='done',completed_at=now(),updated_at=now() WHERE id=${parent.id}`;
+        await tx`UPDATE agent_tasks SET status='blocked',updated_at=now() WHERE id=${parent.id}`;
+        await tx`INSERT INTO agent_messages
+          (task_id,conversation_id,from_role,to_role,kind,body,idempotency_key)
+          VALUES (${parent.id},gen_random_uuid(),'supervisor','coordinator','status',
+            'Parent task has no child work or verified result. Coordinator review is required before completion.',
+            ${`supervisor-${parent.id}-empty`}) ON CONFLICT (idempotency_key) DO NOTHING`;
         return;
       }
       const qa = children.find(child => child.assigned_role === 'qa_security');
@@ -38,13 +44,13 @@ async function supervise() {
         await tx`INSERT INTO agent_tasks
           (parent_task_id,assigned_role,title,objective,expected_output,acceptance_criteria,priority,created_by)
           VALUES (${parent.id},'qa_security',${`Independent QA: ${parent.title}`},
-            ${`Parent objective: ${parent.objective}\nParent acceptance criteria: ${JSON.stringify(parent.acceptance_criteria || [])}\nIndependently review all specialist outputs for parent task ${parent.id}. Check factual support, completeness, contradictions, risks and whether each acceptance criterion is met. Send direct objections to coordinator using send_message. Return a verdict: PASS or REVISE, list blockers and cite artifact IDs. Do not approve unsupported claims.`},
+            ${`Parent objective: ${parent.objective}\nParent acceptance criteria: ${JSON.stringify(parent.acceptance_criteria || [])}\nIndependently review all specialist outputs for parent task ${parent.id}. Check factual support, completeness, contradictions, risks and whether each acceptance criterion is met. For every LEARNING_CANDIDATE, independently verify each cited source and excerpt, confirm the rule is specific and reusable, and state LEARNING_REVIEW: PASS only if all candidates pass; state LEARNING_REVIEW: FAIL if any candidate is unsupported, duplicate, vague or unsafe. If no candidate exists, state LEARNING_REVIEW: PASS. Send direct objections to coordinator using send_message. Return VERDICT: PASS or VERDICT: REVISE, list blockers and cite artifact IDs. Do not approve unsupported claims.`},
             'Independent verdict, blockers and artifact references','["Review every specialist artifact","Identify unsupported claims and missing evidence","Return PASS or REVISE verdict"]'::jsonb,20,'supervisor')
           ON CONFLICT DO NOTHING`;
         return;
       }
       if (qa.status === "done") {
-        const [qaArtifact] = await tx`SELECT content FROM agent_artifacts WHERE task_id=${qa.id} ORDER BY created_at DESC LIMIT 1`;
+        const [qaArtifact] = await tx`SELECT id,content FROM agent_artifacts WHERE task_id=${qa.id} ORDER BY created_at DESC LIMIT 1`;
         const verdict = (qaArtifact?.content || "").match(/VERDICT\s*:\s*(PASS|REVISE)/i)?.[1]?.toUpperCase();
         if (verdict !== "PASS") {
           await tx`UPDATE agent_tasks SET status='blocked',updated_at=now() WHERE id=${parent.id}`;
@@ -58,6 +64,12 @@ async function supervise() {
           FROM agent_artifacts a JOIN agent_tasks c ON c.id=a.task_id
           WHERE c.parent_task_id=${parent.id} ORDER BY a.created_at`;
         const summary = artifacts.map(a => `[Artifact ${a.id} | ${a.created_by} | ${a.title}]\n${a.content}`).join("\n\n");
+        await reviewLearningCandidatesForParent(tx, {
+          parentTaskId: parent.id,
+          reviewerTaskId: qa.id,
+          reviewerArtifactId: qaArtifact.id,
+          qaContent: qaArtifact.content
+        });
         await tx`INSERT INTO agent_artifacts (task_id,created_by,artifact_type,title,content)
           VALUES (${parent.id},'supervisor','consolidated',${parent.title},${summary.slice(0,50000)})`;
         await tx`UPDATE agent_tasks SET status='done',completed_at=now(),updated_at=now() WHERE id=${parent.id}`;

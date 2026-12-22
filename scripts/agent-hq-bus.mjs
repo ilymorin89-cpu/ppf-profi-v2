@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import { randomUUID } from "node:crypto";
+import { recordLearningCandidates, reevaluateLearningCandidate, rollbackLearningCandidate } from "./agent-learning.mjs";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -91,7 +92,10 @@ async function main() {
       const [artifact] = await tx`INSERT INTO agent_artifacts
         (task_id,created_by,artifact_type,title,content)
         VALUES (${id},${task.assigned_role},'result',${task.title},${result})
-        RETURNING id,task_id,artifact_type,title,created_at`;
+        RETURNING id,task_id,artifact_type,title,content,created_at`;
+      if (task.assigned_role !== "coordinator" && task.assigned_role !== "qa_security") {
+        await recordLearningCandidates(tx, { sourceTaskId: id, sourceArtifactId: artifact.id, createdBy: task.assigned_role, content: artifact.content });
+      }
       return { task, artifact };
     });
     console.log(JSON.stringify(completed, null, 2));
@@ -138,6 +142,37 @@ async function main() {
     console.log(JSON.stringify(rows, null, 2));
     return;
   }
+  if (command === "learning-config") {
+    const mode = required(args[0], "on|off");
+    if (!["on", "off"].includes(mode)) throw new Error("Use learning-config on|off");
+    const [config] = await sql`UPDATE agent_learning_config SET autopromotion_enabled=${mode === "on"},updated_at=now()
+      WHERE id=1 RETURNING autopromotion_enabled,policy_version,updated_at`;
+    if (!config) throw new Error("Learning config is missing; apply drizzle/0005_agent_learning.sql first");
+    console.log(JSON.stringify(config, null, 2));
+    return;
+  }
+  if (command === "learning-list") {
+    const [config] = await sql`SELECT autopromotion_enabled,policy_version,updated_at FROM agent_learning_config WHERE id=1`;
+    const candidates = await sql`SELECT id,source_task_id,source_artifact_id,created_by,statement,evidence,status,reviewer_task_id,reviewer_artifact_id,policy_version,created_at,updated_at
+      FROM agent_learning_candidates ORDER BY id DESC LIMIT 100`;
+    const events = await sql`SELECT id,candidate_id,event_type,status_from,status_to,source_task_id,source_artifact_id,reviewer_task_id,reviewer_artifact_id,policy_version,decision,details,created_at
+      FROM agent_learning_events ORDER BY id DESC LIMIT 100`;
+    console.log(JSON.stringify({ config: config || null, candidates, events }, null, 2));
+    return;
+  }
+  if (command === "learning-promote") {
+    const id = taskId(args[0]);
+    const result = await sql.begin(tx => reevaluateLearningCandidate(tx, { candidateId: id }));
+    console.log(JSON.stringify(result, null, 2));
+    return;
+  }
+  if (command === "learning-rollback") {
+    const id = taskId(args[0]);
+    const reason = required(args.slice(1).join(" "), "rollback reason");
+    const result = await sql.begin(tx => rollbackLearningCandidate(tx, { candidateId: id, reason, actor: "operator" }));
+    console.log(JSON.stringify(result, null, 2));
+    return;
+  }
   if (command === "recover") {
     const rows = await sql`UPDATE agent_tasks SET
       status=CASE WHEN attempts < max_attempts THEN 'queued' ELSE 'dead_letter' END,
@@ -157,6 +192,10 @@ Commands:
   complete <workerId> <taskId> <result>
   fail <workerId> <taskId> <reason>
   recover
+  learning-config <on|off>
+  learning-list
+  learning-promote <candidateId>
+  learning-rollback <candidateId> <reason>
 
 This is a PostgreSQL task/message transport. It does not call an LLM or run workers by itself.`);
 }
