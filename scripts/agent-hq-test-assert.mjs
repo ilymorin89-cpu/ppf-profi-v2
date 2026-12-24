@@ -27,7 +27,16 @@ try {
         r.provider,r.status AS run_status,r.cost_microusd,
         count(DISTINCT a.id)::int AS artifact_count,
         max(br.state) AS reservation_state,
-        max(bs.actual_cost_microusd) AS actual_cost_microusd
+        max(bs.actual_cost_microusd) AS actual_cost_microusd,
+        EXISTS (
+          SELECT 1
+          FROM agent_messages m
+          WHERE m.task_id=t.id
+            AND m.from_role='supervisor'
+            AND m.to_role='coordinator'
+            AND m.kind='status'
+            AND m.body LIKE 'Coordinator parent has no delegated tasks and no valid self-completion result with acceptance criteria.%'
+        ) AS expected_coordinator_block
       FROM agent_tasks t
       LEFT JOIN agent_runs r ON r.task_id=t.id
       LEFT JOIN agent_artifacts a ON a.task_id=t.id
@@ -36,8 +45,19 @@ try {
       WHERE t.created_by=${marker}
       GROUP BY t.id,r.id
       ORDER BY t.assigned_role`;
+
+    // This 19-container fixture is a one-task-per-role worker smoke test,
+    // not a Coordinator business workflow. It gives Coordinator no delegated
+    // children and no acceptance criteria for a non-delegated completion.
+    // After the empty-parent integrity fix, Supervisor must therefore block
+    // that task even though its isolated worker run and artifact succeeded.
+    // The separate four-agent E2E proves the real delegation/QA lifecycle.
+    const lifecycleMatchesFixture = row => row.assigned_role === "coordinator"
+      ? row.status === "blocked" && row.expected_coordinator_block === true
+      : ["done","review"].includes(row.status);
+
     const complete = rows.length === expectedRoles.length && rows.every(row =>
-      ["done","review"].includes(row.status) &&
+      lifecycleMatchesFixture(row) &&
       row.provider === "test_stub" &&
       row.run_status === "succeeded" &&
       Number(row.cost_microusd) === 0 &&
@@ -55,7 +75,18 @@ try {
   assert.deepEqual(actualRoles, [...expectedRoles].sort(),
     "Every expected worker role must have exactly one task");
   for (const row of rows) {
-    assert.ok(["done","review"].includes(row.status), row.assigned_role + " task did not complete: " + JSON.stringify({status:row.status,run_status:row.run_status,provider:row.provider,cost:row.cost_microusd,artifacts:row.artifact_count,reservation:row.reservation_state,settlement:row.actual_cost_microusd}));
+    if (row.assigned_role === "coordinator") {
+      assert.equal(row.status, "blocked",
+        "Standalone Coordinator smoke task must remain blocked without delegated work or acceptance criteria");
+      assert.equal(row.expected_coordinator_block, true,
+        "Coordinator must be blocked by the explicit empty-parent integrity guard");
+    } else {
+      assert.ok(["done","review"].includes(row.status),
+        row.assigned_role + " task did not complete: " + JSON.stringify({
+          status:row.status,run_status:row.run_status,provider:row.provider,cost:row.cost_microusd,
+          artifacts:row.artifact_count,reservation:row.reservation_state,settlement:row.actual_cost_microusd
+        }));
+    }
     assert.equal(row.provider, "test_stub", row.assigned_role + " must use only deterministic fixture mode");
     assert.equal(row.run_status, "succeeded", row.assigned_role + " run must succeed");
     assert.equal(Number(row.cost_microusd), 0, row.assigned_role + " cost must be zero");
@@ -124,11 +155,15 @@ try {
   assert.equal(outcome.value, 1, "both observed runtime checks must pass");
   console.log(JSON.stringify({ result: "PASS", test: "learning-center-runtime-memory-and-outcome", outcome }, null, 2));
 
+  const coordinator = rows.find(row => row.assigned_role === "coordinator");
   console.log(JSON.stringify({
     result: "PASS",
     test: "all-19-worker-container-no-spend",
     roles: rows.length,
     successfulRuns: rows.filter(row => row.run_status === "succeeded").length,
+    completedOrReviewedRoleTasks: rows.filter(row => ["done","review"].includes(row.status)).length,
+    coordinatorSmokeStatus: coordinator?.status,
+    coordinatorBlockedByEmptyParentGuard: coordinator?.expected_coordinator_block === true,
     persistedArtifacts: rows.reduce((sum,row) => sum + Number(row.artifact_count),0),
     totalActualCostMicrousd: rows.reduce((sum,row) => sum + Number(row.actual_cost_microusd),0),
     openReservations: open.count,
